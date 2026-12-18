@@ -1,0 +1,7 @@
+PASS 2 overs, team 0, both innings 12 legal balls, rematch
+PASS 2 overs, team 1, both innings 12 legal balls, rematch
+PASS 5 overs, team 0, both innings 30 legal balls, rematch
+PASS 5 overs, team 1, both innings 30 legal balls, rematch
+PASS 10 overs, team 0, both innings 60 legal balls, rematch
+PASS 10 overs, team 1, both innings 60 legal balls, rematch
+Match checks passed

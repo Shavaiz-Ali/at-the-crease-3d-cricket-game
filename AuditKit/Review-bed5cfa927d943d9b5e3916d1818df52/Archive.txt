@@ -1,0 +1,5 @@
+
+Algorithm : SHA256
+Hash      : 41D0645DA641B8D76707E54195CD80E132B2DDE1876BD91F34AEBC6319BC486C
+Path      : D:\web_dev\at-the-crease-3d-cricket-game\.test\LocalFixture.zip
+

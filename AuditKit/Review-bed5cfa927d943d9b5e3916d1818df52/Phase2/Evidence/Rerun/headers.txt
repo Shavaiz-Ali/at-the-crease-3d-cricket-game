@@ -1,0 +1,3 @@
+PASS fixture sample.js.gz application/javascript gzip
+PASS fixture sample.wasm.gz application/wasm gzip
+PASS fixture sample.data.gz application/octet-stream gzip

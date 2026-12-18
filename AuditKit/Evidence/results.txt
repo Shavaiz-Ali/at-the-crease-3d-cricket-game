@@ -1,0 +1,4 @@
+PowerShell 7.7.0, Microsoft Windows NT 10.0.26300.0
+pwsh -NoProfile -File Check.ps1 | exit 0
+pwsh -NoProfile -File CheckController.ps1 | exit 0
+pwsh -NoProfile -File Launch.ps1 | exit 127 (wrapper only)

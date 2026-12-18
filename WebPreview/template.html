@@ -1,0 +1,979 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>At the Crease • Quick Play</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #061831;
+      color: white;
+      font: 600 15px system-ui;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+    }
+    header,
+    footer,
+    #panel,
+    details {
+      position: absolute;
+      background: #081b35f5;
+      box-shadow: 0 10px 30px #00163144;
+      border: 1px solid #ffffff30;
+      border-radius: 16px;
+      padding: 16px;
+    }
+    header {
+      left: 2%;
+      top: 3%;
+      font-size: 17px;
+      max-width: 75%;
+    }
+    small {
+      display: block;
+      letter-spacing: 2px;
+      font-size: 11px;
+      color: #7cf5cb;
+      margin-bottom: 5px;
+    }
+    #panel {
+      top: 50%;
+      left: 7%;
+      transform: translateY(-50%);
+      width: min(390px, 86vw);
+      padding: 30px;
+      max-height: 82dvh;
+      overflow: auto;
+      background: linear-gradient(140deg, #102d51, #051429);
+    }
+    h1 {
+      font: italic 1000 clamp(34px, 6vw, 68px)/0.9 Arial;
+      margin: 20px 0;
+      letter-spacing: -2px;
+    }
+    em {
+      color: #d6fa50;
+    }
+    p {
+      color: #c2d6ed;
+      line-height: 1.65;
+    }
+    button {
+      font: inherit;
+      border: none;
+      padding: 13px 17px;
+      border-radius: 10px;
+      background: #20446a;
+      color: white;
+      cursor: pointer;
+      touch-action: manipulation;
+      margin: 4px;
+    }
+    button:hover {
+      filter: brightness(1.25);
+    }
+    #panel button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin: 8px 0;
+    }
+    button.hot {
+      background: #d6fa50;
+      color: #102431;
+    }
+    footer {
+      bottom: 3%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: 98%;
+      text-align: center;
+      padding: 9px;
+    }
+    details {
+      right: 2%;
+      top: 3%;
+      cursor: pointer;
+      z-index: 3;
+    }
+    input {
+      accent-color: #b4ef51;
+      vertical-align: middle;
+      width: 125px;
+    }
+    #msg {
+      position: absolute;
+      top: 18%;
+      text-align: center;
+      width: 100%;
+      font: bold italic clamp(20px, 4vw, 44px) Arial;
+      text-shadow: 0 2px 9px #002;
+    }
+    #coin {
+      margin: auto;
+      border-radius: 100%;
+      width: 80px;
+      line-height: 80px;
+      text-align: center;
+      background: #edb73c;
+      color: #7f4400;
+      animation: spin 0.4s linear infinite;
+    }
+    @keyframes spin {
+      50% {
+        transform: rotateX(180deg);
+      }
+    }
+    @media (max-width: 650px), (max-height: 540px) {
+      header,
+      details,
+      footer {
+        font-size: 12px;
+        padding: 6px;
+      }
+      button {
+        padding: 10px 8px;
+      }
+      #msg {
+        top: 26%;
+      }
+      input {
+        width: 88px;
+      }
+      #panel {
+        padding: 18px;
+      }
+    }
+  </style>
+  <canvas id="c"></canvas>
+  <header id="h"></header>
+  <div id="msg"></div>
+  <section id="panel"></section>
+  <footer id="bar" hidden></footer>
+  <details>
+    <summary>Audio</summary>
+    <div id="mix"></div>
+  </details>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      g = $("c").getContext("2d"),
+      teams = ["Hunza Hawks", "Delta Foxes"],
+      colors = ["#1976ed", "#ff672b"],
+      R = Math.random,
+      pi = Math.PI,
+      clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
+      D = Math.hypot;
+    let ac,
+      crowd,
+      voice,
+      vol = [0.6, 0.25, 0.95, 0.35],
+      last = {},
+      music,
+      clips = {},
+      events = [];
+    for (let [i, name] of ["Field", "Crowd", "Commentary", "Music"].entries())
+      $("mix").innerHTML +=
+        "<p>" +
+        name +
+        ' <input aria-label="' +
+        name +
+        '" type=range min=0 max=1 step=.05 value="' +
+        vol[i] +
+        '" oninput="volume(' +
+        i +
+        ',+this.value)"></p>';
+    function volume(i, v) {
+      vol[i] = v;
+      if (i == 1 && crowd) crowd.gain.value = v * 0.07;
+      if (i == 2 && voice) voice.volume = v;
+    }
+    function audio() {
+      if (ac) {
+        ac.resume();
+        return;
+      }
+      ac = new AudioContext();
+      let b = ac.createBuffer(1, 44100, 44100),
+        d = b.getChannelData(0),
+        n = 0;
+      for (let i = 0; i < d.length; i++)
+        d[i] = n = 0.89 * n + 0.11 * (2 * R() - 1);
+      let src = ac.createBufferSource();
+      src.buffer = b;
+      src.loop = true;
+      crowd = ac.createGain();
+      src.connect(crowd).connect(ac.destination);
+      src.start();
+      volume(1, vol[1]);
+    }
+    function tone(freq, dur, bus = 0, delay = 0) {
+      let s = ac.createOscillator(),
+        a = ac.createGain(),
+        t = ac.currentTime + delay;
+      s.frequency.value = freq;
+      s.type = bus ? "sine" : "triangle";
+      s.connect(a).connect(ac.destination);
+      a.gain.setValueAtTime(
+        vol[bus] * (bus === 3 && voice && !voice.paused ? 0.024 : 0.21),
+        t,
+      );
+      a.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.start(t);
+      s.stop(t + dur);
+    }
+    function say(k) {
+      if (voice) voice.pause();
+      let n = ((last[k] ?? -1) + 1) % clips[k].length;
+      last[k] = n;
+      voice = new Audio(clips[k][n]);
+      voice.volume = vol[2];
+      voice.play().catch(() => {});
+    }
+    function roar(v) {
+      let a = crowd.gain,
+        t = ac.currentTime;
+      a.cancelScheduledValues(t);
+      a.setValueAtTime(vol[1] * v, t);
+      a.linearRampToValueAtTime(vol[1] * 0.07, t + 2);
+    }
+    let phase,
+      t,
+      user,
+      first,
+      inn,
+      score,
+      w,
+      b,
+      s,
+      p,
+      free,
+      tossWinner,
+      aim,
+      loft,
+      line,
+      len,
+      type,
+      field,
+      men,
+      ball,
+      err,
+      release,
+      swing,
+      dur,
+      x,
+      y,
+      fault,
+      angle,
+      speed,
+      vy,
+      air,
+      edge,
+      runs,
+      rt,
+      back,
+      serial,
+      scored,
+      prev,
+      detail,
+      batting,
+      batTeam,
+      shotHeight;
+    const btn = (name, js, hot = false) =>
+      '<button class="' +
+      (hot ? "hot" : "") +
+      '" onclick="' +
+      js +
+      '">' +
+      name +
+      "</button>";
+    function state(k) {
+      phase = k;
+      t = 0;
+    }
+    function card(title, body) {
+      $("panel").hidden = false;
+      $("panel").innerHTML =
+        "<small>QUICK PLAY　 /　 02 OVERS</small><h1>" + title + "</h1>" + body;
+      $("bar").hidden = true;
+      $("msg").textContent = "";
+    }
+    function home() {
+      if (ac) {
+        if (voice) voice.pause();
+        ac.close();
+        ac = null;
+        crowd = voice = null;
+      }
+      state("menu");
+      $("h").textContent = "AT THE CREASE";
+      rt = 0;
+      ball = null;
+      men = [];
+      batTeam = 0;
+      card(
+        "AT THE<br><em>CREASE</em>",
+        "<p>Choose your team to start a two-over match against the CPU.</p>" +
+          btn("●　Hunza Hawks　 →", "pick(0)", true) +
+          btn("●　Delta Foxes　 →", "pick(1)"),
+      );
+    }
+    function pick(i) {
+      home();
+      audio();
+      user = i;
+      aim = line = type = field = serial = scored = 0;
+      len = 5;
+      loft = false;
+      last = {};
+      events = [];
+      prev = null;
+      state("toss");
+      card(
+        "Call it",
+        "<p>" +
+          teams[i] +
+          " vs " +
+          teams[1 - i] +
+          "</p>" +
+          btn("Heads", "flip(0)", true) +
+          btn("Tails", "flip(1)"),
+      );
+    }
+    function flip(i) {
+      state("flip");
+      tone(1220, 0.35);
+      say("Toss");
+      let j = R() < 0.5 ? 0 : 1;
+      tossWinner = i == j ? user : 1 - user;
+      detail = j ? "Tails" : "Heads";
+      card("Toss", "<div id=coin>★</div>");
+    }
+    function start(i) {
+      first = i;
+      inn = 0;
+      newInn();
+    }
+    function newInn() {
+      batTeam = first ^ inn;
+      batting = batTeam === user;
+      score = w = b = 0;
+      s = 1;
+      p = 2;
+      free = false;
+      aim = line = type = field = 0;
+      len = 5;
+      loft = false;
+      ready();
+    }
+    function hud() {
+      $("h").innerHTML =
+        "<small>" +
+        teams[batTeam].toUpperCase() +
+        "　 /　 " +
+        (batting ? "YOU BAT" : "YOU BOWL") +
+        "</small>" +
+        score +
+        "/" +
+        w +
+        "　 " +
+        Math.floor(b / 6) +
+        "." +
+        (b % 6) +
+        " ov　 #" +
+        s +
+        "* · #" +
+        p +
+        (free ? "　FREE HIT" : "") +
+        (inn
+          ? "<br>Target " + (prev.score + 1) + "　·　" + (12 - b) + " left"
+          : "");
+    }
+    function place() {
+      men = Array.from({ length: 9 }, (_, i) => {
+        let a = ((i * 40 + field * 18) * pi) / 180,
+          r = field ? (i % 3 ? 47 : 19) : i % 2 ? 33 : 22;
+        return [Math.sin(a) * r, 10 + Math.cos(a) * r];
+      });
+    }
+    function ready() {
+      state("ready");
+      $("panel").hidden = true;
+      $("msg").textContent = "";
+      $("bar").hidden = false;
+      ball = null;
+      rt = runs = 0;
+      fallen = false;
+      swing = -2;
+      release = false;
+      if (batting) field = +(R() < 0.5);
+      place();
+      hud();
+      controls();
+    }
+    function slider(k, v, a, z) {
+      return (
+        '<input aria-label="' +
+        k +
+        '" type=range min="' +
+        a +
+        '" max="' +
+        z +
+        '" step=".01" value="' +
+        v +
+        '" oninput="' +
+        k +
+        '=+this.value">'
+      );
+    }
+    function controls() {
+      $("bar").innerHTML =
+        phase === "ready"
+          ? (batting
+              ? "Aim " +
+                slider("aim", aim, -105, 105) +
+                btn(loft ? "Lofted [L]" : "Ground [L]", "loft=!loft;controls()")
+              : "Line " +
+                slider("line", line, -0.65, 0.65) +
+                (type === 2 ? "" : " Length " + slider("len", len, 2, 9)) +
+                btn(
+                  ["Pace", "Slower", "Yorker"][type] + " [D]",
+                  "type=(type+1)%3;controls()",
+                ) +
+                btn(
+                  field ? "Deep [F]" : "Attack [F]",
+                  "field^=1;place();controls()",
+                )) + btn("Start · Space", "act()", true)
+          : btn(
+              phase === "run"
+                ? batting
+                  ? "Watch bowler"
+                  : release
+                    ? "Locked"
+                    : "Release · Space"
+                : batting
+                  ? "Swing · Space"
+                  : "CPU batting",
+              "act()",
+              true,
+            );
+    }
+    function act() {
+      if (phase === "ready") {
+        state("run");
+        serial++;
+        err = 0;
+        release = batting;
+        if (batting) {
+          type = Math.floor(R() * 3);
+          len = 3 + R() * 6;
+          line = R() * 1.16 - 0.58;
+        }
+        controls();
+      } else if (phase === "run" && !release) {
+        err = t - 1;
+        release = true;
+        controls();
+      } else if (phase === "flight" && batting && swing < 0) swing = t;
+    }
+    onkeydown = (e) => {
+      if (e.repeat) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        act();
+        return;
+      }
+      if (phase !== "ready") return;
+      let k = e.key.toLowerCase(),
+        d = +(k === "arrowright") - +(k === "arrowleft");
+      if (batting) {
+        aim = clamp(aim + d * 10, -105, 105);
+        if (k === "l") loft = !loft;
+      } else {
+        line = clamp(line + 0.1 * d, -0.65, 0.65);
+        len = clamp(len + (k === "arrowup") - (k === "arrowdown"), 2, 9);
+        if (k === "d") type = (type + 1) % 3;
+        if (k === "f") {
+          field ^= 1;
+          place();
+        }
+      }
+      controls();
+    };
+    function bowl() {
+      state("flight");
+      controls();
+      if (!release) err = 0.5;
+      x = line + err * 2.1;
+      fault = err > 0.32 ? "No ball" : Math.abs(x) > 0.86 ? "Wide" : "";
+      if (inn && score === prev.score && fault) {
+        finish();
+        return;
+      }
+      let l = type === 2 ? 0.65 : len;
+      y = 0.12 + l * 0.115;
+      dur = type === 1 ? 1.45 : 1.1;
+      if (!batting) {
+        let need = inn ? (prev.score + 1 - score) / (12 - b) : 1.6;
+        loft = R() < 0.09 + 0.18 * need - (l < 1 ? 0.2 : 0);
+        let best = -1e3;
+        for (let a = -95; a <= 95; a += 10) {
+          let gap = Math.min(
+            ...men.map(([u, v]) =>
+              D(
+                u - 32 * Math.sin((a * pi) / 180),
+                v - 32 * Math.cos((a * pi) / 180),
+              ),
+            ),
+          );
+          let q = gap - Math.abs(a - x * 85) * 0.12 + R() * 9;
+          if (q > best) {
+            best = q;
+            aim = a;
+          }
+        }
+        swing = dur - 0.1 + R() * 0.44 - 0.22 - (type === 1 ? 0.04 : 0);
+      }
+    }
+    function contact() {
+      let off = swing + 0.1 - dur,
+        m = Math.abs(off);
+      if (m > 0.225 || Math.abs(x) > 0.73) {
+        ball = [x, -0.5, y];
+        let hit = Math.abs(x) < 0.25 && y < 0.92;
+        if (hit) tone(770, 0.25);
+        finish(hit ? "Bowled" : "");
+        return;
+      }
+      edge = m > 0.155 || Math.abs(x) > 0.59;
+      let q = clamp(
+        1 -
+          m * 3 -
+          Math.abs(aim - x * 85) * 0.0016 -
+          (loft && type === 2 ? 0.23 : 0),
+        0,
+        1,
+      );
+      angle = ((edge ? (x < 0 ? -132 : 132) : aim + off * 125) * pi) / 180;
+      speed = edge ? 12 : 12 + q * 19;
+      vy = edge ? 5 : loft ? 5 + 10 * q : -2;
+      air = (vy + Math.sqrt(vy * vy + 19.62 * (y - 0.1))) / 9.81;
+      tone(320, 0.14);
+      if (q > 0.82) tone(660, 0.4, 3, 0.17);
+      roar(0.42);
+      state("hit");
+      $("bar").hidden = true;
+      $("msg").textContent = edge ? "Edge!" : "";
+    }
+    function finish(out = "", boundary = 0) {
+      if (serial === scored) return;
+      scored = serial;
+      if (fault || free) out = "";
+      let add = +!!fault + (out ? 0 : boundary || runs);
+      score += add;
+      if (!fault) b++;
+      free = fault === "No ball" || (!!fault && free);
+      if (out) {
+        w++;
+        if (w < 10) s = w + 2;
+      } else if (!boundary && runs % 2) [s, p] = [p, s];
+      if (!fault && b % 6 === 0) [s, p] = [p, s];
+      let win = inn && score > prev.score,
+        closed = win || b === 12 || w === 10;
+      let k = out ? "Wicket" : boundary === 6 ? "Six" : boundary ? "Four" : "";
+      if (k) {
+        roar(boundary === 6 ? 1.8 : 1);
+        if (boundary === 6)
+          for (let i = 0; i < 4; i++)
+            tone(i % 2 ? 240 : 180, 0.36, 1, i * 0.33);
+      }
+      if (closed && inn) {
+        say("Result");
+        if (score !== prev.score)
+          [330, 440, 554, 660].forEach((f, i) => tone(f, 0.65, 3, i * 0.19));
+      } else if (k) say(k);
+      events.push([serial, add, out, k, closed && inn ? "Result" : k]);
+      hud();
+      $("bar").hidden = true;
+      $("msg").textContent =
+        (fault ? fault + " · " : "") +
+        (out || k || add + " runs") +
+        (closed && !inn ? " · Innings break" : "");
+      state(closed ? (inn ? "result" : "break") : "pause");
+    }
+    function result() {
+      state("end");
+      let diff = score - prev.score;
+      card(
+        diff === 0 ? "Tie" : teams[diff > 0 ? batTeam : first],
+        "<p>" +
+          (diff === 0
+            ? "Scores level"
+            : "Win by " + (diff > 0 ? 10 - w + " wickets" : -diff + " runs")) +
+          "<br>" +
+          teams[first] +
+          "　" +
+          prev.score +
+          "/" +
+          prev.w +
+          "<br>" +
+          teams[batTeam] +
+          "　" +
+          score +
+          "/" +
+          w +
+          "</p>" +
+          btn("Rematch", "pick(user)", true) +
+          btn("Back to Quick Play", "home()"),
+      );
+    }
+    let bounced = false,
+      fallen = false;
+    function step(dt) {
+      t += dt;
+      if (phase === "flip" && t > 1.25) {
+        state("choice");
+        card(
+          detail,
+          "<p>" +
+            teams[tossWinner] +
+            " won the toss.</p>" +
+            (tossWinner === user
+              ? btn("Bat first", "start(user)", true) +
+                btn("Bowl first", "start(1-user)")
+              : "CPU choosing…"),
+        );
+      } else if (phase === "choice" && t > 1.4 && tossWinner !== user)
+        start(+(R() < 0.5));
+      else if (phase === "run") {
+        fallen = bounced = false;
+        ball = [0, 26 - t * 5, 1.95];
+        if (t >= 1.4) bowl();
+      } else if (phase === "flight") {
+        let u = Math.min(1, t / dur),
+          v = 1 - (type === 2 ? 0.65 : len) / 19;
+        ball = [
+          x * Math.min(1, u / v),
+          19 * (1 - u),
+          u < v
+            ? 1.95 - 1.83 * (u / v) ** 2
+            : 0.12 + ((y - 0.12) * (u - v)) / (1 - v),
+        ];
+        if (u >= v && !bounced) {
+          tone(145, 0.16);
+          bounced = true;
+        }
+        if (u === 1) {
+          fallen =
+            Math.abs(x) < 0.25 &&
+            y < 0.92 &&
+            Math.abs(swing + 0.1 - dur) > 0.225;
+          contact();
+        }
+      } else if (phase === "hit" || phase === "return") {
+        rt += dt;
+        if (phase === "hit") {
+          let a = Math.min(t, air),
+            r = clamp(t - air, 0, speed / 6),
+            d = speed * (a + r) - 3 * r * r;
+          ball = [
+            x + d * Math.sin(angle),
+            d * Math.cos(angle),
+            y + vy * a - 4.905 * a * a,
+          ];
+          let [u, v, h] = ball;
+          if (D(u, v - 10) >= 54) {
+            finish(
+              "",
+              D(
+                x + speed * air * Math.sin(angle),
+                speed * air * Math.cos(angle) - 10,
+              ) < 54
+                ? 4
+                : 6,
+            );
+            return;
+          }
+          for (let f of men) {
+            let dist = D(u - f[0], v - f[1]),
+              k = Math.min(1, (dt * 7) / (dist || 1));
+            f[0] += (u - f[0]) * k;
+            f[1] += (v - f[1]) * k;
+            if (dist < 0.69 && h < 2) {
+              if (t < air && !fault && !free) {
+                finish("Caught");
+                return;
+              }
+              back = ball;
+              state("return");
+              break;
+            }
+          }
+        } else {
+          let u = Math.min(1, (t * 26) / Math.max(1, D(back[0], back[1])));
+          ball = [
+            back[0] * (1 - u),
+            back[1] * (1 - u),
+            0.6 + 3 * Math.sin(pi * u),
+          ];
+          if (u === 1) {
+            finish();
+            return;
+          }
+        }
+        runs = Math.min(3, Math.floor(rt / 2.35));
+        if (inn && score + runs + !!fault > prev.score) finish();
+      } else if (t > 1.65) {
+        if (phase === "pause") ready();
+        else if (phase === "break") {
+          prev = { score, w };
+          inn = 1;
+          newInn();
+        } else if (phase === "result") result();
+      }
+    }
+    let W, H, cx, cz, cy, tilt, focal;
+    function proj(x, z, h = 0) {
+      let d = (z - cz) * Math.cos(tilt) + (cy - h) * Math.sin(tilt),
+        k = focal / Math.max(0.1, d);
+      return [
+        W / 2 + (x - cx) * k,
+        H * 0.5 + ((cy - h) * Math.cos(tilt) - (z - cz) * Math.sin(tilt)) * k,
+        k,
+      ];
+    }
+    function poly(points, col) {
+      g.fillStyle = col;
+      g.beginPath();
+      for (let p of points) g.lineTo(...p.slice(0, 2));
+      g.closePath();
+      g.fill();
+    }
+    function disk(x, y, r, col) {
+      g.fillStyle = col;
+      g.beginPath();
+      g.arc(x, y, r, 0, pi * 2);
+      g.fill();
+    }
+    function line2(a, b, col, w) {
+      g.strokeStyle = col;
+      g.lineWidth = w;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(...a.slice(0, 2));
+      g.lineTo(...b.slice(0, 2));
+      g.stroke();
+    }
+    function man(x, z, team, number, bat = false) {
+      if (z < cz + 0.4) return;
+      let [u, v, k] = proj(x, z),
+        pt = (a, b) => [u + a * k, v - b * k],
+        kit = colors[team];
+      g.fillStyle = "#08242e55";
+      g.beginPath();
+      g.ellipse(u, v, k * 0.48, k * 0.13, 0, 0, 7);
+      g.fill();
+      for (let d of [-1, 1]) {
+        line2(pt(0.13 * d, 0.81), pt(0.21 * d, 0.09), "#132945", k * 0.21);
+        line2(pt(0.2 * d, 0.1), pt(0.27 * d, 0.07), "#fff", k * 0.13);
+        line2(pt(0.26 * d, 1.32), pt(0.4 * d, 0.91), "#ac6744", k * 0.15);
+      }
+      line2(pt(0, 1.28), pt(0, 0.94), kit, k * 0.6);
+      disk(...pt(0, 1.69), k * 0.24, "#b46c49");
+      disk(...pt(0, 1.82), k * 0.23, kit);
+      if (number && k > 13) {
+        g.fillStyle = "white";
+        g.textAlign = "center";
+        g.font = "bold " + k * 0.28 + "px Arial";
+        g.fillText(number, ...pt(0, 1.04));
+      }
+      if (bat) {
+        let hit = (phase === "flight" && swing >= 0 && t >= swing) || rt > 0;
+        let target =
+          hit && rt < 0.18
+            ? proj(x + 0.67 + clamp(window.deliveryX ?? 0, -0.73, 0.73), z, y)
+            : pt(0.52, 0.14);
+        line2(pt(0.28, 1.12), target, "#efbd73", k * 0.17);
+      }
+    }
+    function draw() {
+      if (W !== innerWidth || H !== innerHeight) {
+        W = document.getElementById('c').width = innerWidth;
+        H = document.getElementById('c').height = innerHeight;
+      }
+      let follow = ball && rt > 0,
+        wide = phase === "ready" && !batting;
+      cx = follow ? ball[0] * 0.89 : 0;
+      cz = follow ? ball[1] - 19 : wide ? -57 : -6.8;
+      cy = follow ? ball[2] + 13 : wide ? 83 : 3.2;
+      tilt = follow ? 0.61 : wide ? 0.89 : 0.21;
+      focal = H * (wide ? 0.75 : 1.04);
+      let horizon = H / 2 - focal * Math.tan(tilt),
+        sky = g.createLinearGradient(0, 0, 0, H * 0.38);
+      sky.addColorStop(0, "#3895e6");
+      sky.addColorStop(1, "#e5f7ff");
+      g.fillStyle = sky;
+      g.fillRect(0, 0, W, H);
+      for (let i = -1; i < 16; i++) {
+        let u = (i * W) / 12,
+          v = horizon - H * (0.085 + 0.09 * Math.sin(i * 13));
+        poly(
+          [
+            [u - W * 0.2, horizon],
+            [u, v],
+            [u + W * 0.16, horizon],
+          ],
+          "#709aba",
+        );
+        poly(
+          [
+            [u - W * 0.044, v + (horizon - v) * 0.22],
+            [u, v],
+            [u + W * 0.04, v + (horizon - v) * 0.25],
+            [u, v + 12],
+          ],
+          "#deeff9",
+        );
+      }
+      g.fillStyle = "#297a49";
+      g.fillRect(0, horizon, W, H - horizon);
+      for (let z = -60; z < 80; z += 10)
+        if (z > cz)
+          poly(
+            [proj(-120, z), proj(120, z), proj(120, z + 5), proj(-120, z + 5)],
+            "#318a50",
+          );
+      if (!follow && !wide) {
+        let base = proj(0, 66)[1];
+        for (let [offset, color, height] of [
+          [-0.11, "#193355", 0.11],
+          [-0.11, "#e6f5ff", 0.008],
+          [-0.055, "#78a4c0", 0.006],
+          [-0.023, "#102b48", 0.025],
+        ]) {
+          g.fillStyle = color;
+          g.fillRect(0, base + offset * H, W, H * height);
+        }
+        for (let i = 0; i < 1200; i++)
+          disk(
+            (i * 137) % W,
+            base - H * (0.03 + (0.067 * ((i * 23) % 107)) / 107),
+            1.25,
+            ["#fff", "#f5b354", "#587797", "#299ae0"][i % 4],
+          );
+        for (let i = 0; i < 8; i++) {
+          g.fillStyle = "#cbff65";
+          g.font = "italic bold " + H * 0.014 + "px Arial";
+          g.textAlign = "center";
+          g.fillText("AT THE CREASE", (W * (i + 0.5)) / 8, base - 3);
+        }
+      }
+      for (let i = 0; i < 120; i++) {
+        let q = (j) => [
+            54 * Math.sin((j * pi) / 60),
+            10 + 54 * Math.cos((j * pi) / 60),
+          ],
+          a = q(i),
+          b = q(i + 1);
+        if (Math.min(a[1], b[1]) > cz) line2(proj(...a), proj(...b), "#fff", 3);
+      }
+      if (cz < 21) {
+        let z = Math.max(-1.5, cz + 0.2);
+        poly(
+          [proj(-1.6, z), proj(1.6, z), proj(1.6, 21), proj(-1.6, 21)],
+          "#ccaa72",
+        );
+        for (let j of [0.65, 18.8])
+          if (j > cz) line2(proj(-1.55, j), proj(1.55, j), "white", 3);
+        for (let j of [-0.52, 20])
+          if (j > cz)
+            for (let i of [-0.15, 0, 0.15])
+              line2(
+                proj(i, j),
+                proj(i, j, j < 0 && fallen ? 0.19 : 0.76),
+                "#f5e1bd",
+                proj(i, j)[2] * 0.045,
+              );
+      }
+      for (let [u, v] of men) man(u, v, 1 - batTeam);
+      let z = rt ? 19 * (1 - Math.abs(1 - (Math.min(rt / 2.35, 3) % 2))) : 0;
+      man(
+        0.55,
+        phase === "run" ? 26 - 5 * t : phase === "flight" ? 19 - 2 * t : 21,
+        1 - batTeam,
+      );
+      man(-1.35, 19 - z, batTeam, p);
+      window.deliveryX = x;
+      man(-0.67, z, batTeam, s, true);
+      if (ball && ball[1] > cz) {
+        let [u, v, k] = proj(...ball);
+        disk(...proj(ball[0], ball[1]).slice(0, 2), k * 0.09, "#1116");
+        disk(u, v, Math.max(6, k * 0.097), "#593200");
+        disk(u, v, Math.max(4, k * 0.08), "#fcff39");
+      }
+      if (phase === "ready") {
+        let r = Math.min(W * 0.135, H * 0.13),
+          u = W - r - 18,
+          v = H * 0.49;
+        disk(u, v, r, "#09243bea");
+        disk(u, v, r * 0.9, "#267b57");
+        for (let [a, b] of men)
+          disk(u + (a * r) / 60, v - ((b - 10) * r) / 60, 4, "#fff");
+        let a = (aim * pi) / 180;
+        if (batting)
+          line2(
+            [u, v + r / 6],
+            [u + 0.7 * r * Math.sin(a), v + r / 6 - 0.7 * r * Math.cos(a)],
+            "#eeff54",
+            3,
+          );
+        else
+          disk(
+            u + line * r * 0.3,
+            v + ((10 - (type === 2 ? 0.65 : len)) * r) / 30,
+            5,
+            "yellow",
+          );
+      }
+      let meter =
+        (phase === "run" && !batting) || (phase === "flight" && batting);
+      if (meter) {
+        let f =
+          phase === "run"
+            ? release
+              ? 1 + err
+              : t
+            : (swing >= 0 ? swing : t) / (dur - 0.1);
+        g.fillStyle = "#081b35";
+        g.fillRect(W * 0.2, H * 0.705, W * 0.6, 24);
+        g.fillStyle = "#bef44e";
+        g.fillRect(W * 0.566, H * 0.705, W * 0.068, 24);
+        g.fillStyle = "white";
+        g.fillRect(W * (0.2 + 0.4 * Math.min(1.48, f)), H * 0.7, 5, 32);
+      }
+    }
+    home();
+    let then = performance.now();
+    function frame(now) {
+      let dt = Math.min(0.1, (now - then) / 1000);
+      then = now;
+      while (dt > 0) {
+        step(Math.min(dt, 0.012));
+        dt -= 0.012;
+      }
+      draw();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</html>
+
+

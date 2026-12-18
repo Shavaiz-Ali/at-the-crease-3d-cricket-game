@@ -1,0 +1,24 @@
+Extraction D:\web_dev\at-the-crease-3d-cricket-game\AuditKit\Review-bed5cfa927d943d9b5e3916d1818df52
+PASS 2 overs, team 0, both innings 12 legal balls, rematch
+PASS 2 overs, team 1, both innings 12 legal balls, rematch
+PASS 5 overs, team 0, both innings 30 legal balls, rematch
+PASS 5 overs, team 1, both innings 30 legal balls, rematch
+PASS 10 overs, team 0, both innings 60 legal balls, rematch
+PASS 10 overs, team 1, both innings 60 legal balls, rematch
+Match checks passed
+PASS 2 overs, team 0, both innings 12 legal balls, rematch
+PASS 2 overs, team 1, both innings 12 legal balls, rematch
+PASS 5 overs, team 0, both innings 30 legal balls, rematch
+PASS 5 overs, team 1, both innings 30 legal balls, rematch
+PASS 10 overs, team 0, both innings 60 legal balls, rematch
+PASS 10 overs, team 1, both innings 60 legal balls, rematch
+PASS 2 ov battingFirst=True 48/0  (2.0) vs 38/0  (2.0) deliveries=24
+PASS 2 ov battingFirst=False 22/2  (2.0) vs 28/0  (0.5) deliveries=17
+PASS 5 ov battingFirst=True 128/0  (5.0) vs 85/3  (5.0) deliveries=60
+PASS 5 ov battingFirst=False 73/2  (5.0) vs 75/0  (3.1) deliveries=49
+PASS 10 ov battingFirst=True 251/1  (10.0) vs 200/3  (10.0) deliveries=120
+PASS 10 ov battingFirst=False 121/4  (10.0) vs 127/1  (5.1) deliveries=91
+PASS cue routing, winning boundary priority, duplicate guard
+PASS fixture sample.js.gz application/javascript gzip
+PASS fixture sample.wasm.gz application/wasm gzip
+PASS fixture sample.data.gz application/octet-stream gzip
