@@ -8,7 +8,7 @@ Open the root with Unity 6000.0.38f1, URP 17.0.3 and Web Build Support. Use Inpu
 
 ## GitHub Actions
 
-Push master or dispatch Unity Web. Configure Actions secrets UNITY_EMAIL and UNITY_PASSWORD plus exactly one of UNITY_LICENSE (Personal license file contents) or UNITY_SERIAL (serial seat). See [GameCI activation](https://game.ci/docs/github/activation/). Keep credentials and license files out of Git.
+Push master or dispatch Unity Web. Configure Actions secrets UNITY_EMAIL and UNITY_PASSWORD for GameCI account activation. Add UNITY_SERIAL only for a serial seat. The hosted runner requests a Personal seat by default and ignores any stored UNITY_LICENSE file because a desktop license can be machine-bound. Keep credentials and license files out of Git.
 
 PowerShell 7 runs the rules and controller doubles in separate processes. No NUnit Edit Mode assembly is present. Unity runs the rules again and validates imported audio before building. The Chrome startup test checks the controller signal, canvas and compressed resources. It does not play matches. Review the job console for Editor errors and Unity-diagnostics for available test evidence.
 
