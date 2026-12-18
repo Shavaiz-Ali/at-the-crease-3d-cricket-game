@@ -6,3 +6,15 @@
 /obj/
 *.zip
 /.test/
+/Diagnostics/
+/Build/
+/.vs/
+/.idea/
+*.log
+*.ulf
+*.alf
+*.pfx
+*.pem
+*.key
+.env*
+*.bundle

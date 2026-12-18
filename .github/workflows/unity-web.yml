@@ -1,0 +1,97 @@
+name: Unity Web
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      IMAGE: unityci/editor:ubuntu-6000.0.38f1-webgl-3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test rules, controller and server
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p Diagnostics
+          git rev-parse HEAD > Diagnostics/revision.txt
+          grep -Fx 'm_EditorVersion: 6000.0.38f1' ProjectSettings/ProjectVersion.txt
+          pwsh -NoProfile -File Check.ps1 2>&1 | tee Diagnostics/rules.txt
+          pwsh -NoProfile -File CheckController.ps1 2>&1 | tee Diagnostics/controller.txt
+          node Tests/Hosting.cjs 2>&1 | tee Diagnostics/headers.txt
+
+      - name: Check WebGL image
+        run: docker buildx imagetools inspect "$IMAGE" > Diagnostics/image.txt
+
+      - name: Check activation prerequisites
+        env:
+          HAS_LOGIN: ${{ secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' }}
+          PERSONAL: ${{ secrets.UNITY_LICENSE != '' }}
+          SERIAL: ${{ secrets.UNITY_SERIAL != '' }}
+        run: |
+          if [[ "$HAS_LOGIN" != true || "$PERSONAL" == "$SERIAL" ]]; then
+            echo "::error::Set UNITY_EMAIL and UNITY_PASSWORD plus exactly one of UNITY_LICENSE (Personal) or UNITY_SERIAL (serial seat)."
+            exit 1
+          fi
+
+      - name: Activate Unity, run Editor checks and build WebGL
+        uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54 # v6.0.1
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: .
+          unityVersion: 6000.0.38f1
+          targetPlatform: WebGL
+          customImage: ${{ env.IMAGE }}
+          buildMethod: CreaseTools.CI
+          manualExit: true
+          buildsPath: Builds
+          versioning: None
+          runAsHostUser: true
+
+      - name: Verify Unity output
+        shell: bash
+        run: |
+          set -euo pipefail
+          node Tests/validate-web.cjs | tee Diagnostics/output.txt
+          cp ServeUnity.cjs PLAY.md Diagnostics/revision.txt Builds/UnityWeb/
+          du -sb Builds/UnityWeb | tee -a Diagnostics/output.txt
+
+      - name: Smoke test Quick Play startup in Chrome
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/browser"
+          "$RUNNER_TEMP/browser/bin/pip" install playwright==1.55.0
+          node ServeUnity.cjs > Diagnostics/server.txt 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8180/ -o /dev/null
+          "$RUNNER_TEMP/browser/bin/python" -u Tests/smoke.py 2>&1 | tee Diagnostics/browser.txt
+
+      - name: Upload Unity player
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: AtTheCrease-Unity-Web
+          path: Builds/UnityWeb/
+          if-no-files-found: error
+
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Unity-diagnostics
+          path: Diagnostics/
+          if-no-files-found: warn

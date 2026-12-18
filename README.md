@@ -1,4 +1,35 @@
-# At the Crease | Phase 1
+# at-the-crease-3d-cricket-game
+
+## Unity 6 Quick Play
+
+This repository uses the tested LocalSnapshot from Phase2-Verification.zip (SHA-256 7197c25aa0b34174525eb168ae0ef084075650c4a6240a811ae150ed044395ae). All 24 entries in the verification manifest matched master at 204e445 before the CI changes. The separate recovered Phase 2 archive differs. The Canvas preview and nested audit copies are historical. The Unity project is the repository root.
+
+Open the root with Unity 6000.0.38f1, URP 17.0.3 and Web Build Support. Use Input Manager (Old) or Both. First import generates Assets/QuickPlay.unity. Select Crease > Check rules, then Play. Choose 2, 5 (default) or 10 overs. See PLAY.md for controls.
+
+## GitHub Actions
+
+Push master or dispatch Unity Web. Configure Actions secrets UNITY_EMAIL and UNITY_PASSWORD plus exactly one of UNITY_LICENSE (Personal license file contents) or UNITY_SERIAL (serial seat). See [GameCI activation](https://game.ci/docs/github/activation/). Keep credentials and license files out of Git.
+
+PowerShell 7 runs the rules and controller doubles in separate processes. No NUnit Edit Mode assembly is present. Unity runs the rules again and validates imported audio before building. The Chrome startup test checks the controller signal, canvas and compressed resources. It does not play matches. Review the job console for Editor errors and Unity-diagnostics for available test evidence.
+
+Download AtTheCrease-Unity-Web, extract the entire artifact, run node ServeUnity.cjs beside index.html and visit http://127.0.0.1:8180/. The server sends Content-Encoding gzip and correct JS, Wasm and data MIME types. The Unity player uses native gzip without JavaScript fallback.
+
+## Reproduce locally
+
+~~~sh
+pwsh -NoProfile -File Check.ps1
+pwsh -NoProfile -File CheckController.ps1
+node Tests/Hosting.cjs
+Unity -batchmode -quit -projectPath . -buildTarget WebGL -executeMethod CreaseTools.CI -logFile UnityBuild.log
+node Tests/validate-web.cjs
+node ServeUnity.cjs
+~~~
+
+The export folder is Builds/UnityWeb. Windows controller simulations covered both roles at each length including 120 deliveries in a 10-over run, rematch, blur and audio priority. These used engine doubles. Verify both batting orders, three full matches, actual audio and real Android Chrome and iOS Safari separately in the genuine player.
+
+## Historical Phase 1 notes
+
+The following records the original prototype and its former build process. Use the commands above for the current Unity build.
 ## Play now
 Open WebPreview/index.html directly, or run node Serve.cjs in this folder and visit http://127.0.0.1:8173/. Use landscape. This is a separate Canvas simulation with perspective projection and embedded WAVs. Its JavaScript rules are independent of the Unity code. Rebuild it with node BuildPreview.cjs.
 

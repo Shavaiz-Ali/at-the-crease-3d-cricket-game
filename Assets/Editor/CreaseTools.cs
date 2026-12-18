@@ -5,31 +5,62 @@ using UnityEditor.Build.Reporting;
 [InitializeOnLoad]
 public static class CreaseTools {
     static CreaseTools(){
-        EditorApplication.delayCall+=()=>{
+        if(!Application.isBatchMode) EditorApplication.delayCall+=()=>{
             if(EditorApplication.isPlayingOrWillChangePlaymode || System.IO.File.Exists("Assets/QuickPlay.unity"))return;
+            Ground();
+        };
+    }
+    static void Pipeline(){
             if(UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline==null){
                 var renderer=ScriptableObject.CreateInstance<UnityEngine.Rendering.Universal.UniversalRendererData>();
                 AssetDatabase.CreateAsset(renderer,"Assets/GroundRenderer.asset");
-                var pipeline=UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset.Create(renderer);
+                var pipeline=ScriptableObject.CreateInstance<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>();
+                var data=new SerializedObject(pipeline);
+                var renderers=data.FindProperty("m_RendererDataList");
+                renderers.arraySize=1;
+                renderers.GetArrayElementAtIndex(0).objectReferenceValue=renderer;
+                data.ApplyModifiedPropertiesWithoutUndo();
                 AssetDatabase.CreateAsset(pipeline,"Assets/GroundPipeline.asset");
                 UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline=pipeline;
                 AssetDatabase.SaveAssets();
             }
-            Ground();
-        };
     }
     [MenuItem("Crease/Check rules")]
     public static void Check(){
-        MatchChecks.Run(); Debug.Log("Match checks passed");
+        MatchChecks.Run();
+        foreach(var eventName in new[]{"Toss","Four","Six","Wicket","Result"})
+            if(Resources.LoadAll<AudioClip>("Calls/"+eventName).Length<2)
+                throw new System.Exception("Missing calls: "+eventName);
+        foreach(var name in new[]{"Hawks","Foxes"})
+            if(!Resources.Load<AudioClip>("Chants/"+name))throw new System.Exception("Missing chant: "+name);
+         Debug.Log("Match checks passed");
     }
     [MenuItem("Crease/Create ground")]
     public static void Ground(){
-        if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+        if(!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
+        Pipeline();
+        if(System.IO.File.Exists("Assets/QuickPlay.unity")){
+            EditorSceneManager.OpenScene("Assets/QuickPlay.unity");
+            return;
+        }
         string path=AssetDatabase.GenerateUniqueAssetPath("Assets/QuickPlay.unity");
         var scene=EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects,NewSceneMode.Single);
         new GameObject("Quick Play").AddComponent<QuickPlay>();
         EditorSceneManager.SaveScene(scene,path);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(path,true)};
+    }
+    public static void CI(){
+        try {
+            if(Application.unityVersion!="6000.0.38f1" || EditorUserBuildSettings.activeBuildTarget!=BuildTarget.WebGL)
+                throw new System.Exception("Expected 6000.0.38f1 targeting WebGL");
+            Ground();
+            Web();
+            System.IO.File.WriteAllText("Builds/UnityWeb/unity-version.txt",Application.unityVersion);
+            EditorApplication.Exit(0);
+        }catch(System.Exception error){
+            Debug.LogException(error);
+            EditorApplication.Exit(1);
+        }
     }
     [MenuItem("Crease/Build Web")]
     public static void Web(){
@@ -38,8 +69,9 @@ public static class CreaseTools {
         if(!Object.FindAnyObjectByType<QuickPlay>() || scene.path=="" || !EditorSceneManager.SaveScene(scene))
             throw new System.Exception("Open a saved Quick Play scene");
         PlayerSettings.WebGL.compressionFormat=WebGLCompressionFormat.Gzip;
-        PlayerSettings.WebGL.decompressionFallback=true;
-        var report=BuildPipeline.BuildPlayer(new[]{scene.path},"Builds/Web",BuildTarget.WebGL,BuildOptions.None);
+        PlayerSettings.WebGL.decompressionFallback=false;
+        System.IO.Directory.CreateDirectory("Builds/UnityWeb");
+        var report=BuildPipeline.BuildPlayer(new[]{scene.path},"Builds/UnityWeb",BuildTarget.WebGL,BuildOptions.None);
         if(report.summary.result!=BuildResult.Succeeded)throw new System.Exception("Web build failed");
     }
 }

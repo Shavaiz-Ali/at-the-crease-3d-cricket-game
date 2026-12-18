@@ -86,6 +86,9 @@ public partial class QuickPlay : MonoBehaviour {
         ball=Shape(PrimitiveType.Sphere,Vector3.zero,Vector3.one*.24f,Color.yellow);
         coin=Shape(PrimitiveType.Cylinder,Vector3.zero,new Vector3(1,.06f,1),Color.yellow);
         ResetGame();
+#if UNITY_WEBGL && !UNITY_EDITOR
+        Debug.Log("ATC_READY Quick Play default=" + settings.Overs);
+#endif
     }
     void ResetGame(){
         foreach(var s in new[]{fx,fans,voice,music,cheers})s.Stop();
