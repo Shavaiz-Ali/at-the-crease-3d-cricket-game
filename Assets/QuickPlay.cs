@@ -39,52 +39,22 @@ public partial class QuickPlay : MonoBehaviour {
     bool batting=>m.Bat==user;
     bool loft,released,bounced,edge;
     float t,aim,line,length=5,error,travel,landing,height,speed,vertical,groundTime,swing;
-    Vector3 origin,velocity,from;
+    Vector3 origin,velocity,from,releasePoint;
+    int collector=-1;
     Fault fault;
     string note="";
     Camera cam;
     Transform ball,bat,bowler,striker,partner,coin;
-    Transform[] men=new Transform[9], stumps=new Transform[3];
+    Transform[] men=new Transform[9];
     Vector3[] homes=new Vector3[9];
-    Color grass=new Color(.09f,.41f,.2f);
-    Transform Shape(PrimitiveType type,Vector3 pos,Vector3 scale,Color color) {
-        var g=GameObject.CreatePrimitive(type);
-        g.transform.position=pos; g.transform.localScale=scale;
-        g.GetComponent<Renderer>().material.color=color;
-        Destroy(g.GetComponent<Collider>());
-        return g.transform;
-    }
-    Transform Box(float x,float y,float z,float a,float b,float c,Color color)=>
-        Shape(PrimitiveType.Cube,new Vector3(x,y,z),new Vector3(a,b,c),color);
-    Transform Player(float x,float z) {
-        var p=Shape(PrimitiveType.Capsule,new Vector3(x,.9f,z),new Vector3(.6f,.85f,.6f),Color.white);
-        Shape(PrimitiveType.Sphere,p.position+Vector3.up*.85f,Vector3.one*.44f,new Color(.54f,.31f,.18f)).SetParent(p);
-        return p;
-    }
     void Start() {
         PlaceholderSound.Fill(this);
         chants=new[]{Resources.Load<AudioClip>("Chants/Hawks"),Resources.Load<AudioClip>("Chants/Foxes")};
         Input.simulateMouseWithTouches=true;
         fx=Channel(); fans=Channel(); voice=Channel(); music=Channel(); cheers=Channel();
         fans.loop=true; fans.clip=crowd;
-        cam=Camera.main; cam.fieldOfView=52;
-        Box(0,-.13f,10,150,.2f,150,grass);
-        Box(0,0,10,3,.03f,23,new Color(.8f,.65f,.43f));
-        for(int i=0;i<120;i++){
-            float a=i*PI/60;
-            Box(54*Sin(a),.05f,10+54*Cos(a),2.86f,.1f,.13f,Color.white).Rotate(0,a*Rad2Deg,0);
-            Box(62*Sin(a),2,10+62*Cos(a),3.3f,4,4,kit[i%2]).Rotate(0,a*Rad2Deg,0);
-        }
-        for(int i=0;i<3;i++){
-            stumps[i]=Box((i-1)*.14f,.43f,-.55f,.06f,.86f,.06f,Color.white);
-            Box((i-1)*.14f,.43f,20,.06f,.86f,.06f,Color.white);
-        }
-        foreach(float z in new[]{.5f,19f})Box(0,.025f,z,3,.01f,.06f,Color.white);
-        striker=Player(-.55f,0); partner=Player(-1.3f,19); bowler=Player(.6f,26);
-        for(int i=0;i<9;i++) men[i]=Player(0,0);
-        bat=Box(0,.65f,0,.25f,1.25f,.12f,new Color(1,.77f,.41f));
-        ball=Shape(PrimitiveType.Sphere,Vector3.zero,Vector3.one*.24f,Color.yellow);
-        coin=Shape(PrimitiveType.Cylinder,Vector3.zero,new Vector3(1,.06f,1),Color.yellow);
+        cam=Camera.main;
+        BuildOval();
         ResetGame();
 #if UNITY_WEBGL && !UNITY_EDITOR
         Debug.Log("ATC_READY Quick Play default=" + settings.Overs);
@@ -93,39 +63,27 @@ public partial class QuickPlay : MonoBehaviour {
     void ResetGame(){
         foreach(var s in new[]{fx,fans,voice,music,cheers})s.Stop();
         last.Clear(); runs=id=caller=winner=0; running=targetLine=hold=0; fault=Fault.None; note=""; field=kind=0; aim=line=0; length=5; loft=false; error=0;
-        m=new Match(user,overs); Setup(); field=0; Place(); View(); phase=Phase.Menu;mixer=false;
+        m=new Match(user,overs); Setup(); field=0; Place(); phase=Phase.Menu; View();mixer=false;
     }
     void Place(){
         for(int i=0;i<9;i++){
-            float a=(i*40+field*19)*Deg2Rad;
+            float a=(i*40+field*19+10)*Deg2Rad;
             float radius=field==0? (i%2==0?23:34):(i%3==0?19:48);
             homes[i]=men[i].position=new Vector3(radius*Sin(a),.9f,10+radius*Cos(a));
         }
     }
-    void Paint(Transform p,int team)=>p.GetComponent<Renderer>().material.color=kit[team];
     void Setup(){
         if(m.Chase && m.Second.Balls==0 && m.Second.Runs==0){
             aim=line=targetLine=0; field=kind=0; length=5; loft=false;
         }
-        phase=Phase.Ready; t=0; released=bounced=edge=false; swing=-10;
+        collector=-1;phase=Phase.Ready; t=0; released=bounced=edge=false; swing=-10;
         coin.gameObject.SetActive(false);
         striker.position=new Vector3(-.55f,.9f,0); partner.position=new Vector3(-1.3f,.9f,19);
         bowler.position=new Vector3(.6f,.9f,26);
         ball.position=bowler.position+Vector3.up;
-        bat.position=new Vector3(-.16f,.75f,0); bat.rotation=Quaternion.Euler(-35,0,0);
-        Paint(striker,m.Bat); Paint(partner,m.Bat); Paint(bowler,1-m.Bat);
-        foreach(var p in men)Paint(p,1-m.Bat);
-        foreach(var p in stumps)p.rotation=Quaternion.identity;
+        ResetPlayers();
         if(batting)field=R.Range(0,2);
-        Place(); View(); if(!batting)PreviewField();
-    }
-    void View(){
-        cam.transform.position=new Vector3(0,3.3f,-6);
-        cam.transform.LookAt(new Vector3(0,.8f,6));
-    }
-    void PreviewField(){
-        cam.transform.position=new Vector3(0,130,9);
-        cam.transform.LookAt(new Vector3(-25,0,10),Vector3.forward);
+        Place(); View();
     }
     void Begin(){
         View();
@@ -153,6 +111,7 @@ public partial class QuickPlay : MonoBehaviour {
         if(fault!=Fault.None && m.Chase && m.Live.Runs+1>=m.Target){
             Resolve(OutKind.None);return;
         }
+        releasePoint=ball.position;
         phase=Phase.Ball;t=0;
     }
     void Cpu(){
@@ -173,13 +132,14 @@ public partial class QuickPlay : MonoBehaviour {
         if(fault==Fault.Wide || miss>.225f || Abs(line)>.73f){
             ball.position=new Vector3(line,height,-.55f);
             bool hit=Abs(line)<.27f && height<.95f;
-            if(hit){foreach(var p in stumps)p.rotation=Quaternion.Euler(-68,0,0);Cue(fx,timber);}
+            if(hit){BreakWicket();Cue(fx,timber);}
+            else ReceiveMiss();
             Resolve(hit?OutKind.Bowled:OutKind.None); return;
         }
         edge=miss>.15f || Abs(line)>.58f;
         float quality=Clamp01(1-miss*3-Abs(aim-line*95)*.002f-(loft&&landing<1?.24f:0));
         origin=ball.position=new Vector3(line,height,0);
-        bat.position=origin+Vector3.up*.25f; bat.rotation=Quaternion.identity;
+        PlayStroke(0);
         Cue(fx,crack); if(quality>.81f)Cue(music,sting,.32f);
         velocity=Dir(edge?(line>=0?127:-127):aim+(swing+.09f-travel)*135);
         speed=edge?13:11+quality*18;
@@ -200,11 +160,14 @@ public partial class QuickPlay : MonoBehaviour {
             Resolve(OutKind.None,true);return;
         }
         if(!bounced && t>=groundTime){bounced=true;Cue(fx,bounce);}
-        foreach(var p in men){
+        for(int k=0;k<men.Length;k++){
+            var p=men[k];
             var at=ball.position; at.y=.9f;
             p.position=Vector3.MoveTowards(p.position,at,dt*7);
             if(Vector3.Distance(p.position,at)<.62f && ball.position.y<2){
-                if(!bounced && fault==Fault.None && !m.Live.Free){ball.position=p.position+Vector3.up*.35f;Resolve(OutKind.Caught);return;}
+                collector=k;
+                Gather(k);
+                if(!bounced && fault==Fault.None && !m.Live.Free){Resolve(OutKind.Caught);return;}
                 from=ball.position; phase=Phase.Return; t=0;
                 return;
             }
@@ -214,9 +177,9 @@ public partial class QuickPlay : MonoBehaviour {
         float progress=Min(3,running/2.35f);
         runs=FloorToInt(progress);
         float z=PingPong(progress,1)*19;
-        striker.position=new Vector3(-.65f,.9f,z);
+        if(running>.19f)striker.position=new Vector3(-.65f,.9f,z);
         partner.position=new Vector3(-1.3f,.9f,19-z);
-        bat.position=striker.position+Vector3.right*.42f;
+
         if((bounced || phase==Phase.Return) && m.Chase && m.Live.Runs+runs+(fault==Fault.None?0:1)>=m.Target)
             Resolve(OutKind.None);
     }
@@ -271,19 +234,15 @@ public partial class QuickPlay : MonoBehaviour {
         }else if(phase==Phase.Choice && winner!=user && t>2)Choose(R.value>.5f);
         else if(phase==Phase.Runup){
             runs=0; running=0;
-            bowler.position=new Vector3(.6f,.9f+.08f*Abs(Sin(t*18)),26-t*5);
-            ball.position=bowler.position+new Vector3(-.6f,1,0);
+            Approach(Min(1.4f,t));
             if(t>=1.4f)Release();
         }else if(phase==Phase.Ball){
-            bowler.position=new Vector3(.6f,.9f,19-Min(2,t*4));
+            FollowThrough(t);
             float u=Min(1,t/travel), b=1-landing/19;
-            float y=u<b?Lerp(1.9f,.12f,Pow(u/b,2)):Lerp(.12f,height,(u-b)/(1-b));
-            ball.position=new Vector3(line*Min(1,u/b),y,19*(1-u));
+            float y=u<b?Lerp(releasePoint.y,.12f,Pow(u/b,2)):Lerp(.12f,height,(u-b)/(1-b));
+            ball.position=new Vector3(Lerp(releasePoint.x,line,u/b),y,Lerp(releasePoint.z,0,u));
             if(u>=b&&!bounced){bounced=true;Cue(fx,bounce);}
-            if(swing>=0&&t>=swing){
-                bat.position=new Vector3(Clamp(line,-.73f,.73f),height+.25f,0);
-                bat.rotation=Quaternion.Euler(Clamp((t-swing-.09f)*600,-55,75),0,0);
-            }
+            if(swing>=0&&t>=swing)PlayStroke(t-swing-.09f);
             if(u>=1){bounced=false;Contact();}
         }else if(phase==Phase.Hit || phase==Phase.Return){
             running+=dt;
@@ -302,8 +261,7 @@ public partial class QuickPlay : MonoBehaviour {
                 if(u>=1){runs=Min(3,FloorToInt(running/2.35f)); Resolve(OutKind.None);}
             }
             if(phase!=Phase.Pause)Run();
-            cam.transform.position=ball.position*.68f+new Vector3(0,12,-14);
-            cam.transform.LookAt(ball.position);
+            ChaseCamera();
         }else if(phase==Phase.Pause && t>hold){
             if(m.Done)phase=Phase.End;
             else Setup();
@@ -363,7 +321,8 @@ public partial class QuickPlay : MonoBehaviour {
             Label(30,55,names[m.Bat]+"   "+m.Live.Score+"    #"+m.Live.Striker+"*  #"+m.Live.Partner+
                 "    "+m.ChaseText+(m.Live.Free?"    FREE HIT":""));
         else Label(30,55,phase==Phase.Menu?"Two teams   /   One innings each":names[user]+"  vs  "+names[1-user]);
-        Fill(new Rect(12,106,320,418),navy);
+        bool playing=(int)phase>=(int)Phase.Ready && phase!=Phase.End;
+        if(!playing || paused || background || mixer)Fill(new Rect(12,106,320,418),navy);
         if(paused || background){
             Label(32,126,"Match paused",true);
             if(Button(32,190,280,"Resume",true)&&!background)Resume();
@@ -415,6 +374,11 @@ public partial class QuickPlay : MonoBehaviour {
             if(Button(32,364,280,"Rematch   /   "+overs+" overs",true))NewToss();
             else if(Button(32,426,280,"Back to Quick Play"))ResetGame();
         }else{
+            bool ready=phase==Phase.Ready;
+            bool timing=(phase==Phase.Runup&&!batting)||(phase==Phase.Ball&&batting);
+            Fill(new Rect(12,106,320,ready?418:timing?212:154),navy);
+            if(timing)Fill(new Rect(12,398,320,76),navy);
+            Fill(new Rect(12,106,6,44),kit[user]);
             Label(32,118,batting?"You bat":"You bowl",true);
             Label(32,160,note);
             if(phase==Phase.Ready){
@@ -443,8 +407,7 @@ public partial class QuickPlay : MonoBehaviour {
         }
     }
     void NewToss(){
-        ResetGame(); phase=Phase.Toss;
+        ResetGame(); phase=Phase.Toss; View();
         if(crowd)fans.Play();
     }
 }
-

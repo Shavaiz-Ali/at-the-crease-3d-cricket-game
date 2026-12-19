@@ -10,7 +10,7 @@ Open the root with Unity 6000.0.38f1, URP 17.0.3 and Web Build Support. Use Inpu
 
 Push master or dispatch Unity Web. Configure Actions secrets UNITY_EMAIL and UNITY_PASSWORD for GameCI account activation. Add UNITY_SERIAL only for a serial seat. The hosted runner requests a Personal seat by default and ignores any stored UNITY_LICENSE file because a desktop license can be machine-bound. Keep credentials and license files out of Git.
 
-PowerShell 7 runs the rules and controller doubles in separate processes. No NUnit Edit Mode assembly is present. Unity runs the rules again and validates imported audio before building. The Chrome startup test checks the controller signal, canvas and compressed resources. It does not play matches. Review the job console for Editor errors and Unity-diagnostics for available test evidence.
+PowerShell 7 runs the rules and controller doubles in separate processes. No NUnit Edit Mode assembly is present. Unity runs the rules again and validates imported audio before building. The Chrome test plays a two-over match through the canvas controls, samples rendered colors, checks a rematch and saves batting, bowling, delivery and result screenshots in Unity-diagnostics. Console phase messages provide synchronization only. Review the job console for Editor errors and Unity-diagnostics for available test evidence.
 
 Download AtTheCrease-Unity-Web, extract the entire artifact, run node ServeUnity.cjs beside index.html and visit http://127.0.0.1:8180/. The server sends Content-Encoding gzip and correct JS, Wasm and data MIME types. The Unity player uses native gzip without JavaScript fallback.
 
@@ -43,3 +43,7 @@ PowerShell 7 ./Check.ps1 compiled and passed the C# rules checks including strik
 
 ## Credits and remaining work
 Original primitive models, Canvas drawing, tones and noise. 13 placeholder voice clips generated locally with Windows System.Speech via GenerateCalls.ps1. Check voice redistribution rights before release. Replace placeholder tones with crowd recordings and chants. Review bat and catch alignment, runner resets, touch layout, audio priority and camera transitions on real devices. Separate AI, input and rendering from QuickPlay. Before enabling longer matches, test overs overrides 5 and 10, tune CPU risk, implement bowler rotation and profile multiple innings. Keep two overs in the menu.
+
+## Riverbank Oval
+
+Original procedural stadium and jointed rigid-body cricket models in Assets/Presentation use Unity primitives and URP Lit and Unlit materials. Crease > Create ground generates the referenced materials under Resources, including for an existing scene. CI checks the active pipeline and both shader references. Match rules, audio and format selection remain shared. The browser run uses real mouse and keyboard events. Review the screenshots for pose and framing independently of the color thresholds. Mobile, audio listening and longer browser matches require separate checks.

@@ -24,6 +24,23 @@ public static class CreaseTools {
                 UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline=pipeline;
                 AssetDatabase.SaveAssets();
             }
+            var active=UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            if(!active || active.scriptableRenderer==null)throw new System.Exception("Ground requires a URP renderer");
+            QualitySettings.renderPipeline=active;
+            active.supportsHDR=false;
+            EditorUtility.SetDirty(active);
+            foreach(string mode in new[]{"Lit","Unlit"}){
+                var shader=Shader.Find("Universal Render Pipeline/"+mode);
+                if(!shader)throw new System.Exception("Missing URP "+mode);
+                string path="Assets/Resources/Crease"+mode+".mat";
+                var mat=AssetDatabase.LoadAssetAtPath<Material>(path);
+                if(!mat){mat=new Material(shader);AssetDatabase.CreateAsset(mat,path);}
+                mat.shader=shader;
+                if(mat.HasProperty("_Smoothness"))mat.SetFloat("_Smoothness",.12f);
+                EditorUtility.SetDirty(mat);
+                Debug.Log($"ATC_BUILD {active.name} {active.scriptableRenderer.GetType().Name} {path} {shader.name}");
+            }
+            AssetDatabase.SaveAssets();
     }
     [MenuItem("Crease/Check rules")]
     public static void Check(){
@@ -64,6 +81,8 @@ public static class CreaseTools {
     }
     [MenuItem("Crease/Build Web")]
     public static void Web(){
+        Pipeline();
+        PlayerSettings.productName="At the Crease";
         Check();
         var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
         if(!Object.FindAnyObjectByType<QuickPlay>() || scene.path=="" || !EditorSceneManager.SaveScene(scene))

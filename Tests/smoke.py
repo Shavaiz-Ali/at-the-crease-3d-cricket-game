@@ -1,4 +1,7 @@
-"""Validate player startup only. This does not simulate any deliveries."""
+"""Play two overs per side through Unity IMGUI. Console cues provide timing only."""
+from PIL import Image
+from io import BytesIO
+import re
 from pathlib import Path
 from time import monotonic
 from playwright.sync_api import sync_playwright
@@ -27,7 +30,46 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width":1280,"height":720})
     page.on("response", response)
     page.on("pageerror", lambda err: errors.append(str(err)))
-    page.on("console", lambda m: print(m.type, m.text))
+    events = []
+    def log(msg):
+        line = msg.text.strip()
+        if "ATC_" in line:
+            line = line[line.index("ATC_"):]
+            print(line)
+            events.append(line)
+        elif re.search(r"Exception:|Shader error in|ERROR: Shader|not supported on this GPU", line):
+            print(line[:300])
+            if "Exception:" in line or "Shader error in" in line:
+                errors.append(line[:300])
+    page.on("console", log)
+    canvas = page.locator("canvas").first
+
+    def wait(pattern, timeout=90):
+        until = monotonic()+timeout
+        while monotonic()<until:
+            while events:
+                line=events.pop(0)
+                if re.match(pattern,line):
+                    return line
+            if errors:
+                raise AssertionError(errors)
+            page.wait_for_timeout(35)
+        raise TimeoutError(pattern)
+
+    def tap(x,y):
+        box=canvas.bounding_box()
+        scale=min(box["width"]/930,box["height"]/540)
+        page.mouse.click(box["x"]+x*scale,box["y"]+y*scale,delay=100)
+
+    def capture(name):
+        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))")
+        png=canvas.screenshot(path=str(out/(name+".png")))
+        im=Image.open(BytesIO(png)).convert("RGB").resize((160,100))
+        pixels=list(im.crop((60,18,160,95)).getdata())
+        pink=sum(r>190 and b>180 and g<75 for r,g,b in pixels)/len(pixels)
+        turf=sum(g>45 and g>r*1.12 and g>b*1.08 for r,g,b in pixels)/len(pixels)
+        print(name,"magenta",round(pink,4),"grass",round(turf,4))
+        assert pink<.025 and turf>.05, "Check field rendering in "+name
     print("Chrome", browser.version)
     start = monotonic()
     try:
@@ -37,8 +79,50 @@ with sync_playwright() as p:
         print("Seconds until controller initialization", monotonic()-start)
         page.locator("canvas").first.wait_for(state="visible")
         page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))")
+        assert any("ATC_URP" in line for line in events), "Missing runtime shader validation"
+        capture("menu")
+        tap(74,201)
+        tap(165,340)
+        wait("ATC_PHASE Toss .* 2 ")
+        tap(164,228)
+        if wait("ATC_(CHOOSE|CPU)")=="ATC_CHOOSE":
+            tap(160,257)
+        roles=set()
+        count=0
+        while count<65:
+            state=wait("ATC_PHASE (Ready|End) ")
+            if state.startswith("ATC_PHASE End"):
+                break
+            role=state.split()[2]
+            if role not in roles:
+                capture("batting" if role=="bat" else "bowling")
+                roles.add(role)
+            count+=1
+            if role=="bat" and count%3==1:
+                tap(160,305)
+            tap(162,476)
+            wait("ATC_PHASE Runup ")
+            if role=="bowl":
+                wait("ATC_TIMING ")
+                page.keyboard.press("Space",delay=80)
+            if wait("ATC_PHASE (Ball|Pause) ").startswith("ATC_PHASE Pause"):
+                continue
+            if count==1:
+                page.wait_for_timeout(325)
+                capture("delivery")
+            if role=="bat":
+                wait("ATC_TIMING ")
+                page.keyboard.press("Space",delay=80)
+            wait("ATC_PHASE Pause ")
+        else:
+            raise AssertionError("No scorecard")
+        assert roles=={"bat","bowl"},roles
+        print("PASS",count,"deliveries",wait("ATC_RESULT "))
+        canvas.screenshot(path=str(out/"scorecard.png"))
+        tap(143,383)
+        assert " 2 1 0/0 (0.0) 0/0 (0.0)" in wait("ATC_PHASE Toss ").replace("  "," ")
         assert seen == set(expected), seen
         assert not errors, errors
     finally:
-        page.screenshot(path=str(out/"startup.png"))
+        page.screenshot(path=str(out/"last-frame.png"))
         browser.close()
