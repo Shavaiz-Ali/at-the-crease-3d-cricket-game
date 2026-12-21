@@ -98,6 +98,7 @@ public partial class QuickPlay {
             Tile(V(0,.024f,end+d*1.22f),V(3.65f,.006f,.065f),0xffffff);
             foreach(float x in new[]{-1.32f,1.32f})Tile(V(x,.024f,end),V(.048f,.006f,2.5f),0xffffff);
         }
+        var rng = new System.Random(2026);
         int[] crowdColors={0xf0ac46,0xd7eff8,0x166ba3,0xff6254,0x324675,0x19aaa2};
         for(int i=0;i<120;i++){
             float a=i*3;
