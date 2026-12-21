@@ -216,7 +216,8 @@ public partial class QuickPlay {
                 if(phase==Phase.Runup)state=t<1.1f?"Bowling Run-up":"Release";
                 if(phase==Phase.Ball&&t<.32f)state="Release";
             }
-            if(collector>=0&&p==men[collector])
+            if(collector>=0 && p==men[collector] &&
+                (phase==Phase.Return || (phase==Phase.Pause && lastPlay.Out==OutKind.Caught)))
                 state=phase==Phase.Return?"Throw":"Fielding Dive";
             else if(phase==Phase.Hit&&p!=striker&&p!=partner&&p!=bowler&&p!=keeper
                     && Vector3.Distance(p.position,ball.position)<2.6f)state="Fielding Dive";
