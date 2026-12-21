@@ -6,6 +6,12 @@ This repository uses the tested LocalSnapshot from Phase2-Verification.zip (SHA-
 
 Open the root with Unity 6000.0.38f1, URP 17.0.3 and Web Build Support. Use Input Manager (Old) or Both. First import generates Assets/QuickPlay.unity. Select Crease > Check rules, then Play. Choose 2, 5 (default) or 10 overs. See PLAY.md for controls.
 
+## Quick Play presentation
+
+The Unity menus and live overlays adapt the At The Crease Stitch designs to the two fictional teams and Riverbank Oval. Pause switches camera angles. Scorecard shows both innings once the chase begins, with dismissals, runs, balls, strike rates and runs per over including extras. The browser smoke test checks menu and toss colours and opens the final scorecard before requesting a rematch.
+
+The interface uses [Rajdhani Bold](https://github.com/google/fonts/tree/main/ofl/rajdhani) and [Inter SemiBold](https://github.com/rsms/inter/releases/tag/v4.1) under the SIL Open Font License. The Web archive includes both license notices.
+
 ## GitHub Actions
 
 Push master or dispatch Unity Web. Configure Actions secrets UNITY_EMAIL and UNITY_PASSWORD for GameCI account activation. Add UNITY_SERIAL only for a serial seat. The hosted runner requests a Personal seat by default and ignores any stored UNITY_LICENSE file because a desktop license can be machine-bound. Keep credentials and license files out of Git.

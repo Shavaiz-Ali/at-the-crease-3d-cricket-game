@@ -45,7 +45,7 @@ namespace UnityEngine {
     public static float Pow(float a,float b)=>MathF.Pow(a,b);
     public static int FloorToInt(float x)=>(int)Floor(x);
     public static float Min(float a,float b)=>MathF.Min(a,b);public static int Min(int a,int b)=>Math.Min(a,b);
-    public static float Max(float a,float b)=>MathF.Max(a,b);
+    public static int Max(int a,int b)=>Math.Max(a,b);public static int RoundToInt(float x)=>(int)MathF.Round(x);public static float Max(float a,float b)=>MathF.Max(a,b);
     public static float Clamp(float x,float a,float b)=>Math.Clamp(x,a,b);
     public static float Clamp01(float x)=>Clamp(x,0,1);
     public static float PingPong(float x,float n)=>n-Abs(x%(2*n)-n);
@@ -85,9 +85,13 @@ namespace UnityEngine {
     public static bool GetKeyDown(KeyCode k)=>false;
  }
  public struct Color{public Color(float a,float b,float c,float d=1){}public static Color white,yellow,gray;}
- public class Rect{public float x,xMax;public Rect(float a,float b,float c,float d){x=a;xMax=a+c;}public bool Contains(Vector3 v)=>false;}
- public class GUIStyle{public GUIStyle(GUIStyle s){}public static GUIStyle none;public Color color;public GUIStyle normal=>this;public Color textColor;public FontStyle fontStyle;public bool wordWrap;public int fontSize;public TextAnchor alignment;}
- public enum FontStyle{Bold} public enum TextAnchor{MiddleCenter} public enum FocusType{Passive}
+ public class Rect{public float x,xMax,y,width,height;public Rect(float a,float b,float c,float d){x=a;xMax=a+c;y=b;width=c;height=d;}public bool Contains(Vector3 v)=>false;}
+ public class Font{}
+ public class RectOffset{}
+ public enum TextClipping{Clip}
+ public enum ScaleMode{StretchToFill}
+ public class GUIStyle{public Font font;public bool richText;public TextClipping clipping;public RectOffset padding;public GUIStyle(GUIStyle s){}public static GUIStyle none;public Color color;public GUIStyle normal=>this;public Color textColor;public FontStyle fontStyle;public bool wordWrap;public int fontSize;public TextAnchor alignment;}
+ public enum FontStyle{Bold,Normal} public enum TextAnchor{MiddleCenter} public enum FocusType{Passive}
  public static class GUIUtility{public static int hotControl;public static int GetControlID(FocusType f,Rect r)=>1;}
  public class GUIContent{public static GUIContent none;}
  public static class Texture2D{public static object whiteTexture;}
@@ -99,7 +103,13 @@ namespace UnityEngine {
     public static Color color;public static GUI skin=new();public GUIStyle label;
     public static object matrix;public static void DrawTexture(Rect r,object o){}
     public static void Label(Rect r,string t,GUIStyle s){}
-    public static string click;
-    public static bool Button(Rect r,GUIContent c,GUIStyle s)=>false;
+    public static void DrawTexture(Rect r,object o,ScaleMode mode,bool alpha,float aspect,Color color,float border,float radius){}
+    public static float HorizontalSlider(Rect r,float value,float low,float high)=>value;
+    public static float tapX=-1,tapY=-1;
+    public static bool Button(Rect r,GUIContent c,GUIStyle s){
+        if(tapX<r.x||tapX>=r.xMax||tapY<r.y||tapY>=r.y+r.height)return false;
+        tapX=tapY=-1;
+        return true;
+    }
  }
 }

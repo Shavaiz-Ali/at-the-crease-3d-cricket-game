@@ -3,6 +3,55 @@ using static UnityEngine.Mathf;
 
 // One continuous lens from the field overview through the bowler's arm to the bounce.
 public partial class QuickPlay {
+    Texture2D radarDisc;
+    readonly Texture2D[] shotGauge=new Texture2D[2];
+    // Bake the timing windows once per ball speed. The marker follows the same clock as contact.
+    Texture2D Arc(float ideal){
+        var texture=new Texture2D(200,100,TextureFormat.RGBA32,false);
+        for(int y=0;y<100;y++)for(int x=0;x<200;x++){
+            float dx=x-99.5f,dy=y+.5f;
+            float radius=Sqrt(dx*dx+dy*dy);
+            float u=Atan2(dy,-dx)/PI;
+            float miss=Abs((u/.75f-1)*ideal);
+            var tint=miss<=BattingController.Perfect?lime:miss<=BattingController.Good?Gold:Red;
+            texture.SetPixel(x,y,radius<76||radius>98?Color.clear:tint);
+        }
+        texture.Apply(false,true);
+        return texture;
+    }
+    Transform ring,arrow;
+    void BuildRing(){
+        ring=Node("Shot compass");ring.position=V(0,.054f,0);
+        var points=new Vector3[144];var triangles=new int[216];
+        for(int i=0;i<36;i++){
+            int n=i*4,k=i*6;
+            var a=Dir(i*10);var b=Dir(i*10+8);
+            float inner=i%9==0?1.21f:1.34f;
+            points[n]=a*inner;points[n+1]=a*1.4f;points[n+2]=b*inner;points[n+3]=b*1.4f;
+            triangles[k]=n;triangles[k+1]=n+1;triangles[k+2]=n+2;
+            triangles[k+3]=n+2;triangles[k+4]=n+1;triangles[k+5]=n+3;
+        }
+        var mesh=new Mesh{vertices=points,triangles=triangles};mesh.RecalculateNormals();
+        ring.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
+        ring.gameObject.AddComponent<MeshRenderer>().sharedMaterial=Ink(Color.white,true);
+        arrow=Node("Shot bearing",ring);
+        Block(arrow,V(0,.021f,1.64f),V(.135f,.025f,1.28f),Mint,true);
+        foreach(float s in new[]{-1f,1f})
+            Block(arrow,V(s*.19f,.021f,2.01f),V(.144f,.028f,.73f),Mint,true).localRotation=Quaternion.Euler(0,-s*34,0);
+        radarDisc=new Texture2D(160,160,TextureFormat.RGBA32,false);
+        for(int y=0;y<160;y++)for(int x=0;x<160;x++){
+            float radius=Vector2.Distance(new Vector2(x,y),new Vector2(79.5f,79.5f));
+            Color c=radius>79?Color.clear:radius>77||Abs(radius-39)<.65f?new Color(.75f,.93f,1,.55f):Glass;
+            radarDisc.SetPixel(x,y,c);
+        }
+        radarDisc.Apply(false,true);
+        shotGauge[0]=Arc(PaceTime-BattingController.Lead);
+        shotGauge[1]=Arc(SlowerTime-BattingController.Lead);
+    }
+    void ShowRing(){
+        ring.gameObject.SetActive(batting&&(phase==Phase.Ready||phase==Phase.Runup||phase==Phase.Ball&&swing<0));
+        arrow.localRotation=Quaternion.Euler(0,aim,0);
+    }
     Vector3 followStart;
     Quaternion followRotation;
     float followLens;
@@ -11,7 +60,7 @@ public partial class QuickPlay {
     }
     void View(){
         if(phase==Phase.Menu){
-            Frame(V(-6,3.4f,-6),V(-.85f,1.04f,2.6f),37);return;
+            Frame(V(-24,32,59),V(0,4,9),56);return;
         }
         if(phase==Phase.Toss||phase==Phase.Flip||phase==Phase.Choice){
             Frame(V(-1.3f,2.7f,-5),V(-.5f,2.22f,0),39);return;
@@ -23,6 +72,10 @@ public partial class QuickPlay {
         float push=phase==Phase.Ready?0:phase==Phase.Runup?SmoothStep(0,1,t/1.4f):1;
         float flight=phase==Phase.Ball?SmoothStep(0,1,Clamp01(t/(travel*.74f))):0;
         var eye=Vector3.Lerp(V(3.15f,4.75f,38),V(2.5f,4.95f,35),push);
+        if(cameraMode==1){
+            Frame(V(1.95f,3.8f,35),V(0,1.05f,10-8*flight),22-11*flight);return;
+        }
+        if(cameraMode==2)eye+=V(-6,-1.25f,-1);
         Frame(eye,V(0,.86f,Lerp(16,8,push)-6.9f*flight),31-10*push-10*flight);
     }
     void ChaseCamera(){
@@ -55,7 +108,7 @@ public partial class QuickPlay {
     Phase previous=(Phase)(-1);
     bool inputCue;
     void LateUpdate(){
-        if(paused||background||mixer){
+        if(paused||background||mixer||scoreOpen){
             foreach(var rig in rigs.Values)rig.motion.Cue("",true);
             return;
         }

@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: dc4854324f90495bbc20c4856e31d1d0
+TrueTypeFontImporter:
+  serializedVersion: 4
+  fontSize: 16
+  includeFontData: 1
+  fontTextureCase: -2
+  fontNames:
+  - Inter
+  fallbackFontReferences: []
+  fontRenderingMode: 0
+  characterSpacing: 0
+  characterPadding: 1

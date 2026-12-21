@@ -84,13 +84,23 @@ with sync_playwright() as p:
         page.locator("canvas").first.wait_for(state="visible")
         page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))")
         assert any("ATC_URP" in line for line in events), "Missing runtime shader validation"
-        capture("menu")
-        tap(74,201)
-        tap(165,340)
+        box=canvas.bounding_box()
+        scale=min(box["width"]/930,box["height"]/540)
+        cx,cy=box["width"]/scale/2,box["height"]/scale/2
+        def overlay(name):
+            image=Image.open(BytesIO(canvas.screenshot(path=str(out/(name+".png"))))).convert("RGB")
+            pixels=list(image.resize((240,140)).getdata())
+            assert sum(r<95 and g>150 and b>165 for r,g,b in pixels)>10, name+" missing cyan UI"
+            assert sum(r>190 and b>180 and g<75 for r,g,b in pixels)<840, name+" magenta"
+        overlay("menu")
+        tap(cx-310,cy+85)
+        tap(cx-272,cy-40)
+        tap(cx+245,cy+85)
         wait("ATC_PHASE Toss .* 2 ")
-        tap(164,228)
+        overlay("toss")
+        tap(cx+70,cy+61)
         if wait("ATC_(CHOOSE|CPU)")=="ATC_CHOOSE":
-            tap(160,257)
+            tap(cx+70,cy+61)
         roles=set()
         captured=False
         rect=canvas.bounding_box()
@@ -139,7 +149,11 @@ with sync_playwright() as p:
         assert captured,"No mid-flight frame captured"
         assert roles=={"bat","bowl"},roles
         print("PASS",count,"deliveries",wait("ATC_RESULT "))
-        canvas.screenshot(path=str(out/"scorecard.png"))
+        overlay("result")
+        tap(cx,cy+159)
+        wait("ATC_SCORECARD final")
+        overlay("scorecard")
+        tap(cx+325,cy-181)
         tap(rect["width"]/scale/2-184,rect["height"]/scale/2+159)
         assert " 2 1 0/0 (0.0) 0/0 (0.0)" in wait("ATC_PHASE Toss ").replace("  "," ")
         assert seen == set(expected), seen

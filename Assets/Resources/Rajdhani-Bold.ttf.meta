@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: 76f36c91ce1242f0ad04f54aa148d614
+TrueTypeFontImporter:
+  serializedVersion: 4
+  fontSize: 16
+  includeFontData: 1
+  fontTextureCase: -2
+  fontNames:
+  - Rajdhani
+  fallbackFontReferences: []
+  fontRenderingMode: 0
+  characterSpacing: 0
+  characterPadding: 1

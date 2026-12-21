@@ -5,10 +5,38 @@ public partial class QuickPlay {
     public static void Simulate(){
         var q=new QuickPlay();
         q.Start();
+        q.MenuChecks();
         foreach(int overs in new[]{2,5,10})foreach(bool opening in new[]{true,false})
             q.PlayThrough(overs,opening);
         q.AudioCheck();
         q.BroadcastChecks();
+    }
+    void MenuChecks(){
+        foreach(int width in new[]{930,960,1170}){
+            int cx=width/2,cy=270;
+            void Tap(int x,int y){
+                GUI.tapX=x;GUI.tapY=y;
+                Interface(width,540);
+                Require(GUI.tapX==-1,"missing control "+x+","+y);
+            }
+            ResetGame();
+            Tap(cx-90,cy-40);Tap(cx-310,cy+85);
+            Require(phase==Phase.Menu&&user==1&&overs==2,"team and overs before toss");
+            Tap(cx+245,cy+85);Require(phase==Phase.Toss,"toss");
+            Tap(cx+70,cy+61);Require(phase==Phase.Flip,"coin");
+            while(phase==Phase.Flip)Update();
+            if(winner==user)Tap(cx+70,cy+61);
+            while(phase==Phase.Choice)Update();
+            Tap(160,34);Update();ActionKey();
+            Require(scoreOpen&&phase==Phase.Ready&&t==0,"scorecard blocks field input");
+            Tap(cx+325,cy-181);
+            Tap(58,34);Tap(cx+110,cy-70);
+            Require(paused&&cameraMode==2,"pause camera");
+            Tap(cx,cy-10);Require(!paused,"resume");
+            Tap(width-164,495);Require(phase==Phase.Runup,"play ball");
+            Interface(width,540);
+        }
+        Console.WriteLine("PASS Quick Play, toss, scorecard, pause and delivery controls at three widths");
     }
     void PlayThrough(int format,bool opening){
         settings.Select(1,format); NewToss();
@@ -40,8 +68,11 @@ public partial class QuickPlay {
         Require(Array.IndexOf(resultCalls,voice.clip)>=0,"result call");
         Console.WriteLine($"PASS {format} ov battingFirst={opening} {m.First.Score} vs {m.Second.Score} deliveries={count}");
         if(format==10&&opening)Require(m.First.Balls>=54,"late overs");
-        NewToss();
-        Require(phase==Phase.Toss && settings.Team==1 && overs==format && m.Limit==format*6 &&
+        GUI.tapX=480;GUI.tapY=429;Interface(960,540);
+        Require(scoreOpen,"open final scorecard");
+        GUI.tapX=805;GUI.tapY=89;Interface(960,540);
+        GUI.tapX=296;GUI.tapY=429;Interface(960,540);
+        Require(!scoreOpen&&phase==Phase.Toss && settings.Team==1 && overs==format && m.Limit==format*6 &&
                 m.Next==1&&m.Live.Striker==1&&m.Live.Partner==2&&!m.Live.Free&&m.Live.Runs==0&&
                 field==0&&!loft&&aim==0&&targetLine==0&&!released&&swing<0&&!voice.isPlaying&&cheers.calls.Count==0,"reset");
     }
@@ -60,6 +91,8 @@ public partial class QuickPlay {
         score.Finish(8,Fault.NoBall);
         Require(score.Live.Extras==2&&score.Live.Faced[1]==2&&score.Live.Leader==3,"extras and leader");
         Require(score.Live.Tracker[5]=="6","illegal delivery between overs");
+        Require(score.Live.ByOver.Count==2&&score.Live.ByOver[0]==14&&score.Live.ByOver[1]==1,"over chart with extras");
+        Require(score.Live.Dismissal[2]==OutKind.Caught,"scorecard dismissal");
         score.Finish(9);
         Require(score.Live.Tracker[0]=="·"&&score.Live.Tracker[1]==null,"new over");
         foreach(float depth in new[]{.65f,3f,5f,8.9f})foreach(float duration in new[]{1.04f,1.4f}){

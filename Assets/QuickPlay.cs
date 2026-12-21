@@ -65,7 +65,7 @@ public partial class QuickPlay : MonoBehaviour {
     }
     void ResetGame(){
         foreach(var s in new[]{fx,fans,voice,music,cheers})s.Stop();
-        last.Clear();lastPlay=null;overview=false; runs=id=caller=winner=0; running=targetLine=hold=0; fault=Fault.None; note=""; field=kind=0; aim=line=0; length=5; loft=false; error=0;
+        ResetOverlay();last.Clear();lastPlay=null;overview=false; runs=id=caller=winner=0; running=targetLine=hold=0; fault=Fault.None; note=""; field=kind=0; aim=line=0; length=5; loft=false; error=0;
         m=new Match(user,overs); Setup(); field=0; Place(); phase=Phase.Menu; View();mixer=false;
     }
     void Place(){
@@ -98,17 +98,18 @@ public partial class QuickPlay : MonoBehaviour {
         }
     }
     void ActionKey(){
-        if(mixer||paused||background)return;
+        if(mixer||scoreOpen||paused||background)return;
         if(phase==Phase.Ready)Begin();
         else if(phase==Phase.Runup&&!released){error=t-1;released=true;}
         else if(phase==Phase.Ball&&batting&&swing<0)swing=t;
     }
+    const float PaceTime=1.04f,SlowerTime=1.4f;
     void Release(){
         if(!released)error=.5f;
         landing=kind==2?.65f:length;
         line=Clamp(line+error*R.Range(1.3f,2.4f),-1.6f,1.6f);
         fault=error>.33f?Fault.NoBall:Abs(line)>.86f?Fault.Wide:Fault.None;
-        travel=kind==1?1.4f:1.04f;
+        travel=kind==1?SlowerTime:PaceTime;
 
         if(!batting)Cpu();
         if(fault!=Fault.None && m.Chase && m.Live.Runs+1>=m.Target){
@@ -226,7 +227,7 @@ public partial class QuickPlay : MonoBehaviour {
         float dt=Min(.05f,Time.deltaTime);
         fx.volume=effects; voice.volume=speech; music.volume=tunes*(voice.isPlaying?.2f:1);
         cheers.volume=audience; fans.volume=audience*(phase==Phase.Hit?.65f:.28f);
-        if(mixer)return;
+        if(mixer||scoreOpen)return;
         t+=dt;
         var before=phase;
         HandleControls(dt);
@@ -278,106 +279,14 @@ public partial class QuickPlay : MonoBehaviour {
     void Choose(bool batFirst){
         m=settings.AfterToss(winner,batFirst);note=names[winner]+(batFirst?" chose to bat":" chose to bowl");Setup();
     }
-    GUIStyle title,copy,action;
-    readonly Color navy=new Color(.025f,.085f,.17f,.94f);
-    readonly Color lime=new Color(.78f,.97f,.30f);
-    void Fill(Rect box,Color tint){
-        GUI.color=tint; GUI.DrawTexture(box,Texture2D.whiteTexture); GUI.color=Color.white;
-    }
-    void Label(float x,float y,string text,bool large=false){
-        GUI.Label(new Rect(x,y,760,large?38:28),text,large?title:copy);
-    }
-    bool Button(float x,float y,float width,string text,bool active=false){
-        var rect=new Rect(x,y,width,48);
-        Fill(rect,active?lime:new Color(.12f,.27f,.43f));
-        var clicked=GUI.Button(rect,GUIContent.none,GUIStyle.none);
-        action.normal.textColor=active?navy:Color.white;
-        GUI.Label(rect,text,action);
-        return clicked;
-    }
-    float Range(float y,string label,float value,float low,float high){
-        Label(32,y,label);
-        var rect=new Rect(32,y+26,280,36);
-        int key=GUIUtility.GetControlID(FocusType.Passive,rect);
-        var e=Event.current;
-        if(e.type==EventType.MouseDown && rect.Contains(e.mousePosition)){
-            GUIUtility.hotControl=key;
-        }
-        if(GUIUtility.hotControl==key && (e.type==EventType.MouseDown||e.type==EventType.MouseDrag||e.type==EventType.MouseUp)){
-            value=Lerp(low,high,InverseLerp(rect.x+10,rect.xMax-10,e.mousePosition.x));
-            if(e.type==EventType.MouseUp)GUIUtility.hotControl=0;
-            e.Use();
-        }
-        Fill(new Rect(42,y+42,260,5),Color.gray);
-        Fill(new Rect(32+260*InverseLerp(low,high,value),y+31,20,26),lime);
-        return value;
-    }
+
+    readonly Color navy=new Color(.0392f,.0588f,.1137f,.97f);
+    readonly Color lime=new Color(.6392f,1,.0706f);
     void OnGUI(){
         if(m==null)return;
-        if(copy==null){
-            copy=new GUIStyle(GUI.skin.label){fontSize=17};
-            copy.normal.textColor=Color.white;
-            title=new GUIStyle(copy){fontSize=23,fontStyle=FontStyle.Bold};
-            action=new GUIStyle(copy){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
-        }
         float scale=Min(Screen.width/930f,Screen.height/540f);
         GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
-        float W=Screen.width/scale;
-        float H=Screen.height/scale;
-        if(paused||background){
-            if(PauseCard(W,H)&&!background)Resume();
-            return;
-        }
-        if(!mixer&&phase==Phase.End){
-            int choice=ResultCard(W,H);
-            if(choice==1)NewToss();
-            if(choice==2)ResetGame();
-            return;
-        }
-        if(!mixer&&(int)phase>=(int)Phase.Ready){DrawBroadcast(W,H);return;}
-        Fill(new Rect(12,10,W-24,84),navy);
-        Label(30,14,"AT THE CREASE     /     QUICK PLAY     /     "+overs+" OVERS",true);
-        Label(30,55,phase==Phase.Menu?"Riverbank Oval    /    Day match":names[user]+"  vs  "+names[1-user]);
-        Fill(new Rect(12,106,320,418),navy);
-        if(Button(W-154,28,122,mixer?"Close":"Audio")){
-            mixer=!mixer;return;
-        }
-        if(mixer){
-            Label(32,122,"Audio",true);
-            effects=Range(170,"On field",effects,0,1);
-            audience=Range(244,"Crowd",audience,0,1);
-            speech=Range(318,"Commentary",speech,0,1);
-            tunes=Range(392,"Music",tunes,0,1);
-            return;
-        }
-        if(phase==Phase.Menu){
-            Label(32,126,"Match length",true);
-            for(int i=0;i<3;i++){
-                int n=i==0?2:i==1?5:10;
-                if(Button(32+i*96,178,88,n+" ov",overs==n))settings.Select(user,n);
-            }
-            Label(32,260,"Choose your team",true);
-            for(int i=0;i<2;i++){
-                Fill(new Rect(32,318+i*62,8,48),kit[i]);
-                if(Button(44,318+i*62,268,names[i])){
-                    settings.Select(i,overs);NewToss();return;
-                }
-            }
-        }else if(phase==Phase.Toss){
-            Label(32,136,"Call the toss",true);
-            for(int i=0;i<2;i++)if(Button(32,208+60*i,280,i==0?"Heads":"Tails")){
-                caller=i;phase=Phase.Flip;t=0;coin.gameObject.SetActive(true);
-                Cue(fx,toss);Say(tossCalls);return;
-            }
-        }else if(phase==Phase.Flip)Label(32,136,"Coin in the air",true);
-        else if(phase==Phase.Choice){
-            Label(32,126,(winner==user?caller:1-caller)==0?"Heads":"Tails",true);
-            Label(32,178,names[winner]+" won the toss");
-            if(winner==user){
-                if(Button(32,236,280,"Bat first"))Choose(true);
-                else if(Button(32,296,280,"Bowl first"))Choose(false);
-            }else Label(32,226,"CPU choosing...");
-        }
+        Interface(Screen.width/scale,Screen.height/scale);
     }
     void NewToss(){
         ResetGame(); phase=Phase.Toss; View();

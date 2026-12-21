@@ -8,6 +8,8 @@ public sealed class Innings {
     public readonly string[] Tracker=new string[6];
     public float Rate=>Balls==0?0:Runs*6f/Balls;
     public readonly int[] BatRuns=new int[12], Faced=new int[12];
+    public readonly System.Collections.Generic.List<int> ByOver=new();
+    public readonly OutKind[] Dismissal=new OutKind[12];
     public int Extras,Fours,Sixes;
     public int Leader {
         get {
@@ -103,6 +105,10 @@ public sealed class Match {
         s.BatRuns[facing]+=r.Runs-(legal?0:1);
         if(r.Boundary==4)s.Fours++;
         if(r.Boundary==6)s.Sixes++;
+        if(r.Out!=OutKind.None)s.Dismissal[facing]=r.Out;
+        int over=s.Balls/6;
+        if(s.ByOver.Count==over)s.ByOver.Add(0);
+        s.ByOver[over]+=r.Runs;
         s.Runs+=r.Runs;
         s.Free=fault==Fault.NoBall || (!legal && s.Free);
         if(legal){
