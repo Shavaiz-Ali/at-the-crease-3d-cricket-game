@@ -45,7 +45,7 @@ public partial class QuickPlay : MonoBehaviour {
     Vector3 origin,velocity,from,releasePoint;
     int collector=-1;
     Fault fault;
-    string note="";
+    string note="",stroke="";
     Camera cam;
     Transform ball,bat,bowler,striker,partner,coin;
     Transform[] men=new Transform[9];
@@ -91,7 +91,7 @@ public partial class QuickPlay : MonoBehaviour {
     void Begin(){
         overview=false;phase=Phase.Runup;View();
         line=targetLine; runs=0; running=0;
-        id=m.Next; note=""; phase=Phase.Runup; t=0; error=0;
+        id=m.Next; note=stroke=""; phase=Phase.Runup; t=0; error=0;
         if(batting){
             line=R.Range(-.48f,.48f); kind=R.Range(0,3); length=R.Range(3f,8f);
             released=true; error=R.Range(-.15f,.15f);
@@ -142,11 +142,15 @@ public partial class QuickPlay : MonoBehaviour {
         edge=miss>BattingController.Good || Abs(line)>.58f;
         float quality=BattingController.Quality(miss,aim,line,loft,landing);
         origin=ball.position=new Vector3(line,height,0);
+        stroke=edge?"Outside edge":loft?(Abs(aim)>60?"Lofted pull":"Lofted drive"):
+            Abs(aim)>115?"Late cut":Abs(aim)>55?(landing>5?"Pull":"Sweep"):
+            Abs(aim)<16?"Straight drive":aim>0?"Cover drive":"On drive";
         PlayStroke(0);
         Cue(fx,edge?glance:crack); if(quality>.81f)Cue(music,sting,.32f);
         velocity=Dir(edge?(line>=0?127:-127):aim+(swing+.09f-travel)*135);
-        speed=edge?13:11+quality*18;
-        vertical=edge?6:loft?5+quality*10:-2;
+        // A mistimed loft loses carry. A full drive skids on the turf.
+        speed=edge?12:10+quality*(loft?16:18)+(landing<4&&!loft?1:0);
+        vertical=edge?6:loft?4+quality*8.5f:-1.4f;
         groundTime=(vertical+Sqrt(vertical*vertical+19.62f*(height-.12f)))/9.81f;
         phase=Phase.Hit;t=0;
     }
@@ -181,8 +185,8 @@ public partial class QuickPlay : MonoBehaviour {
     void Run(){
         float progress=Min(3,running/2.35f);
         runs=FloorToInt(progress);
-        float z=PingPong(progress,1)*19;
-        if(running>.19f)striker.position=new Vector3(-.65f,.9f,z);
+        float z=progress<1?19*Clamp01((running-.38f)/1.97f):PingPong(progress,1)*19;
+        if(running>.38f)striker.position=new Vector3(Lerp(Clamp(line,-.73f,.73f)-.37f,-.65f,(running-.38f)*3),.9f,z);
         partner.position=new Vector3(-1.3f,.9f,19-z);
 
         if((bounced || phase==Phase.Return) && m.Chase && m.Live.Runs+runs+(fault==Fault.None?0:1)>=m.Target)
@@ -194,7 +198,11 @@ public partial class QuickPlay : MonoBehaviour {
         var r=m.Finish(id,fault,how,runs,boundary,bounced);
         if(r==null)return;
         StopFlight();lastPlay=r;
-        note=(edge?"Edge   ":"")+r+(r.Closed&&!m.Done?"    Innings break":"");
+        note=r.Closed&&!m.Done?"Innings break    Target "+m.Target:
+            r.Out!=OutKind.None?"WICKET    "+r.Out:
+            (r.Fault==Fault.NoBall?"No ball   ":r.Fault==Fault.Wide?"Wide   ":"")+
+            (stroke==""?"":stroke+"    ")+(r.Boundary==6?"SIX":r.Boundary==4?"FOUR":
+            r.Runs==0?"Dot ball":r.Runs==1?"1 run":r.Runs+" runs");
         if(r.Boundary==4)Cue(cheers,four,.7f);
         if(r.Boundary==6){
             Cue(cheers,six);
@@ -315,22 +323,22 @@ public partial class QuickPlay : MonoBehaviour {
         float scale=Min(Screen.width/930f,Screen.height/540f);
         GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
         float W=Screen.width/scale;
-        if((int)phase>=(int)Phase.Ready && phase!=Phase.End && !paused && !background && !mixer){
-            DrawBroadcast(W,Screen.height/scale);return;
-        }
-        Fill(new Rect(12,10,W-24,84),navy);
-        Label(30,14,"AT THE CREASE     /     QUICK PLAY     /     "+overs+" OVERS",true);
-        if((int)phase>=(int)Phase.Ready)
-            Label(30,55,names[m.Bat]+"   "+m.Live.Score+"    #"+m.Live.Striker+"*  #"+m.Live.Partner+
-                "    "+m.ChaseText+(m.Live.Free?"    FREE HIT":""));
-        else Label(30,55,phase==Phase.Menu?"Two teams   /   One innings each":names[user]+"  vs  "+names[1-user]);
-        bool playing=(int)phase>=(int)Phase.Ready && phase!=Phase.End;
-        if(!playing || paused || background || mixer)Fill(new Rect(12,106,320,418),navy);
-        if(paused || background){
-            Label(32,126,"Match paused",true);
-            if(Button(32,190,280,"Resume",true)&&!background)Resume();
+        float H=Screen.height/scale;
+        if(paused||background){
+            if(PauseCard(W,H)&&!background)Resume();
             return;
         }
+        if(!mixer&&phase==Phase.End){
+            int choice=ResultCard(W,H);
+            if(choice==1)NewToss();
+            if(choice==2)ResetGame();
+            return;
+        }
+        if(!mixer&&(int)phase>=(int)Phase.Ready){DrawBroadcast(W,H);return;}
+        Fill(new Rect(12,10,W-24,84),navy);
+        Label(30,14,"AT THE CREASE     /     QUICK PLAY     /     "+overs+" OVERS",true);
+        Label(30,55,phase==Phase.Menu?"Riverbank Oval    /    Day match":names[user]+"  vs  "+names[1-user]);
+        Fill(new Rect(12,106,320,418),navy);
         if(Button(W-154,28,122,mixer?"Close":"Audio")){
             mixer=!mixer;return;
         }
@@ -369,13 +377,6 @@ public partial class QuickPlay : MonoBehaviour {
                 if(Button(32,236,280,"Bat first"))Choose(true);
                 else if(Button(32,296,280,"Bowl first"))Choose(false);
             }else Label(32,226,"CPU choosing...");
-        }else if(phase==Phase.End){
-            Label(32,122,"Scorecard",true);
-            Label(32,183,names[m.Opening]+"   "+m.First.Score);
-            Label(32,224,names[1-m.Opening]+"   "+m.Second.Score);
-            GUI.Label(new Rect(32,274,280,72),m.Verdict(names),new GUIStyle(copy){wordWrap=true,fontStyle=FontStyle.Bold});
-            if(Button(32,364,280,"Rematch   /   "+overs+" overs",true))NewToss();
-            else if(Button(32,426,280,"Back to Quick Play"))ResetGame();
         }
     }
     void NewToss(){

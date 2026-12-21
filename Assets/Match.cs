@@ -7,6 +7,15 @@ public sealed class Innings {
     public int Runs, Balls, Wickets, Striker=1, Partner=2;
     public readonly string[] Tracker=new string[6];
     public float Rate=>Balls==0?0:Runs*6f/Balls;
+    public readonly int[] BatRuns=new int[12], Faced=new int[12];
+    public int Extras,Fours,Sixes;
+    public int Leader {
+        get {
+            int best=1;
+            for(int i=2;i<=11;i++)if(BatRuns[i]>BatRuns[best])best=i;
+            return best;
+        }
+    }
     public bool Free;
     public string Score => $"{Runs}/{Wickets}  ({Balls/6}.{Balls%6})";
     public void Swap() => (Striker, Partner)=(Partner, Striker);
@@ -72,6 +81,7 @@ public sealed class Match {
         if(completed<0) throw new ArgumentOutOfRangeException();
         Next++;
         var s=Live;
+        int facing=s.Striker;
         bool legal=fault==Fault.None;
         var r=new Result {Fault=fault, Runs=legal?0:1};
         if(!Chase || s.Runs+r.Runs<Target) {
@@ -87,6 +97,12 @@ public sealed class Match {
                 r.Runs+=r.Completed;
             }
         }
+        // Snapshot the batter before a single, dismissal or change of ends.
+        if(!legal)s.Extras++;
+        if(fault!=Fault.Wide)s.Faced[facing]++;
+        s.BatRuns[facing]+=r.Runs-(legal?0:1);
+        if(r.Boundary==4)s.Fours++;
+        if(r.Boundary==6)s.Sixes++;
         s.Runs+=r.Runs;
         s.Free=fault==Fault.NoBall || (!legal && s.Free);
         if(legal){

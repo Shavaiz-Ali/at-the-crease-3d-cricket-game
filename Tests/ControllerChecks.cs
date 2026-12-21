@@ -55,7 +55,10 @@ public partial class QuickPlay {
         score.Finish(3,Fault.Wide);score.Finish(4);score.Finish(5,dismissal:OutKind.Caught);
         score.Finish(6,completed:2);score.Finish(7,crossed:true);
         Require(string.Join("",score.Live.Tracker)=="14·W26"&&score.Live.Rate==14,"legal ball tracker and rate");
+        Require(score.Live.BatRuns[1]==1&&score.Live.BatRuns[2]==4&&score.Live.BatRuns[3]==8&&
+            score.Live.Faced[2]==3&&score.Live.Extras==1&&score.Live.Fours==1&&score.Live.Sixes==1,"batting ledger");
         score.Finish(8,Fault.NoBall);
+        Require(score.Live.Extras==2&&score.Live.Faced[1]==2&&score.Live.Leader==3,"extras and leader");
         Require(score.Live.Tracker[5]=="6","illegal delivery between overs");
         score.Finish(9);
         Require(score.Live.Tracker[0]=="·"&&score.Live.Tracker[1]==null,"new over");

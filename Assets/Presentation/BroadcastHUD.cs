@@ -63,6 +63,43 @@ public partial class QuickPlay {
         Marker(striker.position,6,Mint);Marker(partner.position,6,Mint);
         if(phase!=Phase.Ready)Marker(ball.position,7,Gold);
     }
+    static readonly string[][] Squads={
+        new[]{"","K. Mir","S. Abbas","R. Baig","H. Amin","Z. Shah","M. Wali","F. Karim","A. Khan","T. Ali","A. Noor","U. Haq"},
+        new[]{"","J. Stone","D. Rhodes","R. Cole","A. Silva","K. Jones","M. Bell","T. Singh","J. Park","P. Roy","A. Hart","S. Wood"}
+    };
+    string Figure(Innings side,int team,int n)=>Squads[team][n]+"  "+side.BatRuns[n]+" ("+side.Faced[n]+")";
+    bool PauseCard(float w,float h){
+        Fill(new Rect(0,0,w,h),new Color(0,.035f,.085f,.34f));
+        if((int)phase>=(int)Phase.Ready&&phase!=Phase.End)ScoreBug(h-98);
+        float x=w*.5f-162,y=h*.5f-108;
+        Panel(new Rect(x,y,324,171),navy,15);
+        Type(new Rect(x,y+12,324,28),"RIVERBANK OVAL     /     "+overs+" OVERS",13,Mint,true);
+        Type(new Rect(x,y+40,324,48),"Match paused",26,Color.white,true);
+        return Chip(new Rect(x+24,y+101,276,48),"Resume match",true);
+    }
+    int ResultCard(float w,float h){
+        Fill(new Rect(0,0,w,h),new Color(0,.035f,.085f,.5f));
+        float x=w*.5f-384,y=h*.5f-204;
+        Panel(new Rect(x,y,768,408),navy,18);
+        Type(new Rect(x,y+13,768,26),"FULL TIME     /     RIVERBANK OVAL     /     "+overs+" OVERS",13,Mint,true);
+        Type(new Rect(x,y+39,768,48),m.Verdict(names),28,Color.white,true);
+        for(int i=0;i<2;i++){
+            int team=i==0?m.Opening:1-m.Opening;
+            var side=i==0?m.First:m.Second;
+            float a=x+24+i*368;
+            Panel(new Rect(a,y+104,352,214),new Color(.08f,.16f,.26f),12);
+            Panel(new Rect(a+12,y+116,328,34),kit[team],7);
+            Type(new Rect(a,y+116,352,34),names[team],18,Color.white,true);
+            Type(new Rect(a,y+154,352,53),side.Score,33,Color.white,true);
+            Type(new Rect(a,y+209,352,28),"RR  "+side.Rate.ToString("0.00")+"     4s  "+side.Fours+"     6s  "+side.Sixes+"     Extras  "+side.Extras,14,Ice);
+            Fill(new Rect(a+24,y+246,304,1),new Color(1,1,1,.18f));
+            Type(new Rect(a,y+253,352,22),"TOP SCORER",11,Mint,true);
+            Type(new Rect(a,y+274,352,31),Figure(side,team,side.Leader),18,Color.white,true);
+        }
+        if(Chip(new Rect(x+24,y+339,352,48),"Rematch     /     "+overs+" overs",true))return 1;
+        if(Chip(new Rect(x+392,y+339,352,48),"Back to Quick Play"))return 2;
+        return 0;
+    }
     void ScoreBug(float y){
         var live=m.Live;
         Panel(new Rect(20,y,528,78),Glass,12);
@@ -79,9 +116,10 @@ public partial class QuickPlay {
             Type(r,s??"",13,s=="6"||s=="4"?navy:Color.white,true);
         }
         Fill(new Rect(32,y+47,502,1),new Color(1,1,1,.15f));
-        Type(new Rect(30,y+49,130,26),m.Bat==0?"HUN  v  DEL":"DEL  v  HUN",13,Ice,true);
-        Type(new Rect(161,y+49,238,26),m.ChaseText,13,Color.white);
-        Type(new Rect(400,y+49,136,26),live.Free?"FREE HIT":$"#{live.Striker}*    #{live.Partner}",13,Gold,true);
+        Type(new Rect(26,y+48,138,27),Figure(live,m.Bat,live.Striker)+"*",13,Mint,true);
+        Type(new Rect(164,y+48,133,27),Figure(live,m.Bat,live.Partner),13,Ice);
+        Type(new Rect(297,y+48,245,27),m.ChaseText,13,Color.white,true);
+        if(live.Free)Type(new Rect(30,y-34,110,30),"FREE HIT",15,Gold,true);
     }
     void Meter(float x,float y){
         float ideal=batting?travel-BattingController.Lead:1;
@@ -103,16 +141,16 @@ public partial class QuickPlay {
         float x=w-308,y=h-98;
         Radar(w);ScoreBug(y);
         Panel(new Rect(20,18,185,35),Glass);
-        Type(new Rect(20,18,185,35),batting?"ATC   /   BATTING":"ATC   /   BOWLING",14,Mint,true);
+        Type(new Rect(20,18,185,35),(batting?"BATTING":"BOWLING")+"   /   "+(m.Chase?"2ND INN":"1ST INN"),14,Mint,true);
         if(Chip(new Rect(212,18,76,35),"Audio")){mixer=true;return;}
         if(phase==Phase.Ready&&Chip(new Rect(296,18,88,35),overview?"Pitch":"Field"))overview=!overview;
         if(phase==Phase.Pause||phase==Phase.Ready&&note.Length>0){
-            Panel(new Rect(w*.5f-147,67,294,39),Glass);
-            Type(new Rect(w*.5f-147,67,294,39),note,16,Color.white,true);
+            Panel(new Rect(w*.5f-185,67,370,39),Glass);
+            Type(new Rect(w*.5f-185,67,370,39),note,16,Color.white,true);
         }
         if(phase==Phase.Hit||phase==Phase.Return){
             Panel(new Rect(x,y+30,288,48),Glass);
-            Type(new Rect(x,y+30,288,48),"RUNS COMPLETED     "+runs,15,Color.white,true);return;
+            Type(new Rect(x,y+30,288,48),stroke+"    /    "+runs+" completed,15,Color.white,true);return;
         }
         if(phase==Phase.Pause)return;
         bool ready=phase==Phase.Ready;

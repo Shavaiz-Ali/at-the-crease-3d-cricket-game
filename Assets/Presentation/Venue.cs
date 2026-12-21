@@ -20,15 +20,15 @@ public partial class QuickPlay {
         volume.isGlobal=true;
         volume.sharedProfile=Resources.Load<VolumeProfile>("Afternoon");
         RenderSettings.ambientMode=AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor=Hex(0x98acc0);
-        RenderSettings.ambientEquatorColor=Hex(0x7a8792);
-        RenderSettings.ambientGroundColor=Hex(0x696451);
+        RenderSettings.ambientSkyColor=Hex(0xc5d6e5);
+        RenderSettings.ambientEquatorColor=Hex(0xabc1ca);
+        RenderSettings.ambientGroundColor=Hex(0x918779);
         var sun=Object.FindAnyObjectByType<Light>();
         if(!sun)sun=Node("West sun").gameObject.AddComponent<Light>();
         sun.type=LightType.Directional;
         sun.transform.rotation=Quaternion.Euler(31,-52,0);
         sun.color=Hex(0xffe1b1);sun.intensity=1.28f;
-        sun.shadows=LightShadows.Soft;sun.shadowStrength=.74f;
+        sun.shadows=LightShadows.Soft;sun.shadowStrength=.54f;
         sun.shadowBias=.045f;sun.shadowNormalBias=.28f;
         RenderSettings.sun=sun;
         Debug.Log("ATC_GRADE HDR="+hdr+" ACES/Bloom="+data.renderPostProcessing);
@@ -39,7 +39,7 @@ public partial class QuickPlay {
         var mat=new Material(lit);
         mat.SetTexture("_BaseMap",Resources.Load<Texture2D>(label));
         mat.SetTextureScale("_BaseMap",repeats);
-        mat.SetColor("_BaseColor",Color.white);
+        mat.SetColor("_BaseColor",label=="Outfield"?new Color(.96f,.89f,.96f):Color.white);
         var display=floor.GetComponent<Renderer>();
         display.sharedMaterial=mat;display.shadowCastingMode=ShadowCastingMode.Off;
     }

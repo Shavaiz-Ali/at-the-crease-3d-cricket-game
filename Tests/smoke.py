@@ -116,6 +116,8 @@ with sync_playwright() as p:
                 page.keyboard.press("a",delay=165)
             tap(play_x,play_y)
             wait("ATC_PHASE Runup ")
+            if count==1:
+                capture("runup")
             if role=="bowl":
                 wait("ATC_TIMING ")
                 page.keyboard.press("Space",delay=80)
@@ -138,7 +140,7 @@ with sync_playwright() as p:
         assert roles=={"bat","bowl"},roles
         print("PASS",count,"deliveries",wait("ATC_RESULT "))
         canvas.screenshot(path=str(out/"scorecard.png"))
-        tap(143,383)
+        tap(rect["width"]/scale/2-184,rect["height"]/scale/2+159)
         assert " 2 1 0/0 (0.0) 0/0 (0.0)" in wait("ATC_PHASE Toss ").replace("  "," ")
         assert seen == set(expected), seen
         assert not errors, errors

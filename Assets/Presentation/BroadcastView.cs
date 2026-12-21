@@ -19,18 +19,18 @@ public partial class QuickPlay {
         if(phase==Phase.Ready&&overview){
             Frame(V(.01f,110,39),V(0,0,12),60);return;
         }
+        // Long lens, outside the bowling arm. Keep the horizon stable through the bounce.
         float push=phase==Phase.Ready?0:phase==Phase.Runup?SmoothStep(0,1,t/1.4f):1;
-        float flight=phase==Phase.Ball?SmoothStep(0,1,t/travel):0;
-        var eye=Vector3.Lerp(V(-2.8f,11.6f,43),V(-1.35f,5.7f,31),push);
-        eye=Vector3.Lerp(eye,V(-1.05f,3.75f,15.7f),flight);
-        Frame(eye,V(-.05f,.65f,Lerp(10,6,push)-5.4f*flight),36-7*push-6*flight);
+        float flight=phase==Phase.Ball?SmoothStep(0,1,Clamp01(t/(travel*.74f))):0;
+        var eye=Vector3.Lerp(V(3.15f,4.75f,38),V(2.5f,4.95f,35),push);
+        Frame(eye,V(0,.86f,Lerp(16,8,push)-6.9f*flight),31-10*push-10*flight);
     }
     void ChaseCamera(){
         if(running<=Time.deltaTime+.001f){
             followStart=cam.transform.position;followRotation=cam.transform.rotation;followLens=cam.fieldOfView;
         }
         float span=Clamp01((ball.position.z*ball.position.z+ball.position.x*ball.position.x)/2304f);
-        float blend=SmoothStep(0,1,running/.56f);
+        float blend=SmoothStep(0,1,(running-.08f)/.36f);
         var end=ball.position;
         var eye=end-velocity*(12+span*11)+V(-3,5.8f+span*6,0);
         if(phase==Phase.Return)eye=Vector3.Lerp(eye,V(6,8,16),SmoothStep(0,1,t*1.35f));
@@ -79,12 +79,14 @@ public partial class QuickPlay {
         float diameter=Clamp(Vector3.Distance(ball.position,cam.transform.position)*cam.fieldOfView*.00037f,.135f,.34f);
         ball.localScale=Vector3.one*diameter;
         if(phase==Phase.Ready){
+            Approach(0);
             for(int i=0;i<men.Length;i++){
+                Pose(men[i],0,.055f);
                 var p=men[i];p.rotation=Quaternion.LookRotation(V(-p.position.x,0,-p.position.z));
             }
         }
         if(phase==Phase.Hit||phase==Phase.Return){
-            if(running<.19f)PlayStroke(running);
+            if(running<.38f)PlayStroke(running);
             else {
                 float dir=(runs%2==0?1:-1);
                 striker.rotation=Quaternion.LookRotation(Vector3.forward*dir);

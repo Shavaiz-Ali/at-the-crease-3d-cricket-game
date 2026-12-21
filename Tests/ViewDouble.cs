@@ -5,6 +5,8 @@ public partial class QuickPlay {
         striker=new();partner=new();bowler=new();bat=new();ball=new();coin=new();
         for(int i=0;i<men.Length;i++)men[i]=new();
     }
+    bool PauseCard(float w,float h)=>false;
+    int ResultCard(float w,float h)=>0;
     void DrawBroadcast(float w,float h){}
     void StartFlight(Vector3 pos,float spin){ball.position=pos;}
     void StepBody(Vector3 v,float dt){ball.position=ball.position+v*dt;}

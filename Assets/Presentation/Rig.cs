@@ -23,20 +23,18 @@ public partial class QuickPlay {
             uniforms[1]=PlayerSkin.Uniform(lit,kit[1],Hex(0x7a1929));
         }
         var p=Node(label);var r=rigs[p]=new Rig{root=p,padded=batter||gloves,gloves=gloves};
-        var skin=new PlayerSkin(p);
+        var skin=new PlayerSkin(p,rigs.Count);
         Transform Joint(string name,Vector3 scale){
             var joint=Node(name,p);joint.localScale=scale;return joint;
         }
         r.body=Node("Spine",p);
         var spine=r.body;
         skin.Form(spine,0,Vector3.zero,16,new(-.055f,.177f,.128f,0),new(.05f,.192f,.136f,0),
-            new(.12f,.178f,.122f,0),new(.19f,.189f,.131f,0),new(.36f,.217f,.145f,.009f),
+            new(.12f,.178f,.122f,0),new(.19f,.189f,.131f,0),new(.26f,.2f,.139f,.005f),new(.36f,.217f,.145f,.009f),
             new(.455f,.25f,.154f,.011f),new(.51f,.245f,.125f,0),new(.565f,.106f,.089f,0));
         skin.Form(spine,1,Vector3.zero,12,new(-.093f,.163f,.134f,-.012f),new(.014f,.201f,.143f,0),new(.054f,.19f,.14f,0));
         skin.Detail(spine,5,V(.105f,.409f,.15f),V(.061f,.072f,.019f),true);
         skin.Detail(spine,1,V(0,.549f,0),V(.266f,.067f,.237f));
-        skin.Detail(spine,2,V(0,.299f,-.142f),V(.045f,.166f,.024f),true);
-        skin.Detail(spine,2,V(-.04f,.382f,-.142f),V(.127f,.041f,.026f),true);
         r.head=Node("Neck",spine);r.head.localPosition=V(0,.585f,.018f);
         var head=r.head;
         skin.Detail(head,3,V(0,.008f,0),V(.153f,.193f,.161f));
@@ -53,7 +51,10 @@ public partial class QuickPlay {
         for(int i=0;i<2;i++){
             float d=i*2-1;
             string side=i==0?"Left ":"Right ";
-            skin.Detail(head,4,V(.052f*d,.168f,.148f),V(.038f,.016f,.013f),true);
+            skin.Detail(head,2,V(.048f*d,.16f,.148f),V(.04f,.013f,.013f));
+            skin.Detail(head,4,V(.048f*d,.16f,.155f),V(.015f,.014f,.006f));
+            skin.Detail(head,4,V(.05f*d,.182f,.146f),V(.053f,.011f,.012f),true);
+            skin.Detail(spine,2,V(.193f*d,.501f,.083f),V(.075f,.016f,.11f),true);
             skin.Detail(head,3,V(.126f*d,.132f,.009f),V(.038f,.071f,.04f));
             skin.Detail(spine,1,V(.178f*d,.49f,0),V(.18f,.082f,.272f));
             skin.Detail(spine,7,V(.188f*d,.224f,0),V(.034f,.337f,.1f),true);
@@ -80,7 +81,9 @@ public partial class QuickPlay {
             skin.Detail(boot,4,V(0,-.042f,.057f),V(.17f,.032f,.311f),true);
             skin.Detail(boot,0,V(0,.046f,.108f),V(.164f,.032f,.042f),true);
             var sleeve=r.sleeve[i]=Joint(side+"upper arm",V(.163f,.32f,.17f));
-            skin.Detail(sleeve,0,Vector3.zero,Vector3.one);
+            skin.Form(sleeve,0,Vector3.zero,12,new(-.49f,.398f,.402f,0),new(-.23f,.46f,.47f,0),
+                new(.16f,.54f,.55f,0),new(.39f,.5f,.5f,0),new(.52f,.27f,.28f,0));
+            skin.Detail(sleeve,2,V(0,-.216f,0),V(.95f,.047f,.96f),true);
             skin.Detail(sleeve,1,V(0,-.329f,0),V(.942f,.15f,.94f),true);
             var arm=r.arm[i]=Joint(side+"forearm",V(.128f,.32f,.126f));
             skin.Form(arm,3,Vector3.zero,10,new(-.5f,.34f,.33f,0),new(.219f,.5f,.52f,0),new(.5f,.43f,.46f,0));
@@ -121,6 +124,7 @@ public partial class QuickPlay {
             var ankle=V((.177f+crouch*.34f)*d,-.815f+Max(0,-k)*.235f,k*.39f-.04f);
             Bone(r.thigh[i],knee,hip);Bone(r.shin[i],ankle,knee);
             r.foot[i].localPosition=ankle;
+            r.foot[i].localRotation=Quaternion.Euler(Max(0,-k)*48,d*9,0);
             Reach(r,i,V(.283f*d,-.03f-crouch+.23f*Abs(k),.23f-k*.44f+crouch*.6f));
         }
         if(r.blade){
@@ -155,36 +159,65 @@ public partial class QuickPlay {
         ball.position=rigs[bowler].hand[1].position;
     }
     void Approach(float s){
-        float load=Clamp01((s-.91f)/.49f);
-        bowler.position=V(.65f,.9f+.16f*Sin(load*PI)+.04f*Abs(Sin(s*16)),26-5*s);
-        Pose(bowler,Sin(s*16));
-        if(load>0){
-            float arc=load*PI;
-            Reach(rigs[bowler],1,V(.27f,.45f-.84f*Cos(arc),-.8f*Sin(arc)));
-            Reach(rigs[bowler],0,V(-.24f,.98f-.96f*load,.33f));
-        }
-        ball.position=rigs[bowler].hand[1].position;
+        var r=rigs[bowler];
+        float cycle=s*15.2f;
+        float gather=SmoothStep(0,1,(s-.78f)/.32f);
+        float plant=SmoothStep(0,1,(s-1.1f)/.24f);
+        float bound=Sin(PI*Clamp01((s-.84f)/.46f));
+        float arc=PI*SmoothStep(0,1,(s-1.06f)/.34f);
+        float stride=Lerp(Sin(cycle),.9f-1.76f*plant,gather);
+        float rise=.17f*bound+.045f*Abs(Sin(cycle))*(1-gather);
+        bowler.position=V(.68f+.06f*Sin(cycle),.9f+rise,26-5*s);
+        Pose(bowler,stride,.045f*plant);
+        r.body.localRotation=Quaternion.Euler(13-19*bound,14*stride-47*gather+65*plant,-13*plant);
+        r.head.localRotation=Quaternion.Inverse(r.body.localRotation);
+        // Non-bowling arm points down the wicket, then pulls into the ribs.
+        Vector3 guide=V(-.25f,.91f-.72f*plant,.42f-.21f*plant);
+        Vector3 hand=V(.25f,.43f-.78f*Cos(arc),-.74f*Sin(arc));
+        Reach(r,0,Vector3.Lerp(r.hand[0].localPosition,guide,gather));
+        Reach(r,1,Vector3.Lerp(r.hand[1].localPosition,hand,gather));
+        ball.position=r.hand[1].position;
     }
     void FollowThrough(float s){
-        float f=Clamp01(s*3);
-        bowler.position=V(.65f+s*.48f,.9f,19-Min(2,s*4));
-        Pose(bowler,Sin(22.4f+s*14)*(1-Clamp01(s*1.8f)),.18f*Sin(f*PI));
-        Reach(rigs[bowler],1,V(.27f-f*.37f,.65f+.64f*Cos(f*PI),.72f*Sin(f*PI)+.18f*f));
+        var r=rigs[bowler];
+        float f=Clamp01(s/.34f), recover=SmoothStep(0,1,(s-.29f)/.42f);
+        float arc=f*PI;
+        bowler.position=V(.68f+s*.48f,.9f,19-Min(2.6f,s*4.5f));
+        Pose(bowler,Lerp(-.86f,Cos(s*13),f)*(1-recover),.045f*(1-f));
+        r.body.localRotation=Quaternion.Euler(13+28*Sin(arc),18+39*f,-13+22*f);
+        r.head.localRotation=Quaternion.Inverse(r.body.localRotation);
+        Reach(r,1,Vector3.Lerp(V(.25f-.52f*f,.43f+.78f*Cos(arc),.76f*Sin(arc)+.12f*f),r.hand[1].localPosition,recover));
     }
     void PlayStroke(float elapsed){
-        float u=Clamp(elapsed/.23f,-1,1);
-        float reach=Abs(aim)>55&&!loft?55:0;
-        float step=Clamp01(1+elapsed/.09f);
-        striker.position=V(Lerp(-.55f,Clamp(line,-.73f,.73f)-.41f,step),.9f,-.17f);
-        striker.rotation=Quaternion.Euler(0,58-38*u,0);
-        Pose(striker,0,Clamp01(.65f-height)*.39f);
-        rigs[striker].head.localRotation=Quaternion.Euler(-4,-48+30*u,0);
-        bat.rotation=Quaternion.Euler(-u*(loft?147:95),aim*.55f,10+reach*u);
-        Vector3 point=V(Clamp(line,-.73f,.73f),height,0);
-        float grip=Clamp(1.07f-height,.34f,.82f);
-        bat.position=point+Quaternion.Euler(0,aim*.55f,10)*Vector3.up*grip+
-            V(-.1f,Max(0,u)*.31f,.12f)*Abs(u);
-        Grip(rigs[striker]);
+        // Direct the blade through the simulated intercept. Keep feet planted through the finish.
+        float back=SmoothStep(0,1,-elapsed/BattingController.Lead);
+        float finish=SmoothStep(0,1,elapsed/.32f);
+        float across=SmoothStep(0,1,(Abs(aim)-32)/38);
+        float step=1-back;
+        float yaw=Clamp(aim,-100,100);
+        float side=aim<0?-1:1;
+        float low=Clamp01((.72f-height)*1.6f);
+        striker.position=V(Lerp(-.55f,Clamp(line,-.73f,.73f)-.37f,step),.9f,-.17f);
+        striker.rotation=Quaternion.Euler(0,58-23*step-31*finish+yaw*finish*.65f,0);
+        Pose(striker,0,.055f+low*.19f*step*(1-finish));
+        var r=rigs[striker];
+        r.body.localRotation=Quaternion.Euler(14+low*18*step-21*finish,-16*back+yaw*.3f*finish,9*step);
+        r.head.localRotation=Quaternion.Euler(-9,-48+23*step+finish*yaw*.54f,0);
+        // Front pad strides out on a drive. The back foot opens for square shots.
+        Vector3 toe=striker.InverseTransformPoint(striker.position+V(-.04f,-.815f,.23f+.25f*(1-across)));
+        var ankle=Vector3.Lerp(r.foot[0].localPosition,toe,step);
+        var hip=V(-.096f,r.body.localPosition.y,0);
+        var knee=(hip+ankle)*.5f+V(0,.03f,.14f);
+        Bone(r.thigh[0],knee,hip);Bone(r.shin[0],ankle,knee);r.foot[0].localPosition=ankle;
+        var point=V(Clamp(line,-.73f,.73f),height,0);
+        float grip=Clamp(1.10f-height,.36f,.79f);
+        var meet=Quaternion.Euler(0,yaw*.32f,12+across*side*42);
+        var start=striker.rotation*Quaternion.Euler(112,0,15);
+        var end=Quaternion.Euler(loft?-151:-104,yaw,side*(24+52*across));
+        bat.rotation=Quaternion.Slerp(Quaternion.Slerp(meet,start,back),end,finish);
+        var hands=Vector3.Lerp(point+meet*Vector3.up*grip,striker.TransformPoint(V(.316f,.265f,.245f)),back);
+        bat.position=Vector3.Lerp(hands,striker.position+V(.12f,loft?.66f:.43f,.45f),finish);
+        Grip(r);
     }
     void Gather(int index){
         var p=men[index];p.rotation=Quaternion.LookRotation(-velocity);
