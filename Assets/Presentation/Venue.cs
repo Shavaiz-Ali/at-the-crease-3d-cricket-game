@@ -51,7 +51,7 @@ public partial class QuickPlay {
             int k=i*2;
             verts[k]=V(0,.11f,10)+Dir(i*3)*55.81f;
             verts[k+1]=verts[k]+Vector3.up*1.14f;
-            uv[k]=new Vector2(-i/6f,0);uv[k+1]=uv[k]+Vector2.up;
+            uv[k]=new Vector2(i/6f,0);uv[k+1]=uv[k]+Vector2.up;
             if(i==120)break;
             int n=i*6;
             triangles[n]=k;triangles[n+1]=k+1;triangles[n+2]=k+2;
