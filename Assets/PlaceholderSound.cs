@@ -16,9 +16,22 @@ public static class PlaceholderSound {
         var c=AudioClip.Create("Placeholder",n,1,22050,false);
         c.SetData(a,0);return c;
     }
+    static AudioClip Impact(bool edge){
+        var samples=new float[4410];
+        var random=new System.Random(618);
+        float root=edge?1270:343;
+        for(int i=0;i<samples.Length;i++){
+            float sec=i/22050f,angle=2*PI*root*sec;
+            float transient=((float)random.NextDouble()*2-1)*Exp(-sec*430);
+            samples[i]=.45f*transient+Exp(-sec*(edge?62:35))*(.38f*Sin(angle)+.22f*Sin(angle*1.78f)+.14f*Sin(angle*.61f));
+        }
+        var result=AudioClip.Create(edge?"Thin edge":"Willow",samples.Length,1,22050,false);
+        result.SetData(samples,0);return result;
+    }
     public static void Fill(QuickPlay q){
         if(!q.crowd)q.crowd=Make(3,0,1,1,true);
-        if(!q.crack)q.crack=Make(.18f,420,.64f);
+        if(!q.crack)q.crack=Impact(false);
+        if(!q.glance)q.glance=Impact(true);
         if(!q.bounce)q.bounce=Make(.12f,120,.52f);
         if(!q.timber)q.timber=Make(.33f,700,.6f);
         if(!q.toss)q.toss=Make(.28f,1440,.08f);

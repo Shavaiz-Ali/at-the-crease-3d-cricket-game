@@ -8,6 +8,7 @@ public partial class QuickPlay {
         foreach(int overs in new[]{2,5,10})foreach(bool opening in new[]{true,false})
             q.PlayThrough(overs,opening);
         q.AudioCheck();
+        q.BroadcastChecks();
     }
     void PlayThrough(int format,bool opening){
         settings.Select(1,format); NewToss();
@@ -43,6 +44,37 @@ public partial class QuickPlay {
         Require(phase==Phase.Toss && settings.Team==1 && overs==format && m.Limit==format*6 &&
                 m.Next==1&&m.Live.Striker==1&&m.Live.Partner==2&&!m.Live.Free&&m.Live.Runs==0&&
                 field==0&&!loft&&aim==0&&targetLine==0&&!released&&swing<0&&!voice.isPlaying&&cheers.calls.Count==0,"reset");
+    }
+    void BroadcastChecks(){
+        Require(BattingController.Turn(176,15)==-169 && BattingController.Turn(-170,-20)==170,"360 wrapping");
+        Require(BattingController.Quality(0,10,0,false,4)>BattingController.Quality(.16f,10,0,false,4),"timing quality");
+        Require(BattingController.Quality(0,10,0,true,.65f)<BattingController.Quality(0,10,0,false,.65f),"yorker penalty");
+        Require(Math.Abs(BattingController.Meter(.95f,.95f)-.75f)<.0001,"timing meter");
+        var score=new Match(0,2);
+        score.Finish(1,completed:1);score.Finish(2,crossed:true,grounded:true);
+        score.Finish(3,Fault.Wide);score.Finish(4);score.Finish(5,dismissal:OutKind.Caught);
+        score.Finish(6,completed:2);score.Finish(7,crossed:true);
+        Require(string.Join("",score.Live.Tracker)=="14·W26"&&score.Live.Rate==14,"legal ball tracker and rate");
+        score.Finish(8,Fault.NoBall);
+        Require(score.Live.Tracker[5]=="6","illegal delivery between overs");
+        score.Finish(9);
+        Require(score.Live.Tracker[0]=="·"&&score.Live.Tracker[1]==null,"new over");
+        foreach(float depth in new[]{.65f,3f,5f,8.9f})foreach(float duration in new[]{1.04f,1.4f}){
+            Vector3 reference=Vector3.zero;
+            foreach(int hz in new[]{20,30,60,120}){
+                line=.2f;landing=depth;travel=duration;kind=duration>1.1f?1:0;
+                releasePoint=new Vector3(.38f,2.19f,19);
+                t=0;bounced=false;PlanFlight();
+                while(t<travel){
+                    float dt=1f/hz;t+=dt;Fly(dt);
+                    Require(ball.position.y>=.119f,"underground");
+                }
+                if(hz==20)reference=ball.position;
+                Require(bounced&&Math.Abs(ball.position.z)<.001f&&Math.Abs(ball.position.y-height)<.001f&&
+                    Math.Abs(ball.position.x-line)<.001f&&Vector3.Distance(reference,ball.position)<.001f,"delivery split");
+            }
+        }
+        Console.WriteLine("PASS 360 aim, timing, tracker, rate and 32 pitch trajectories at 20/30/60/120 Hz");
     }
     void AudioCheck(){
         NewToss(); winner=user;Choose(true);id=1;

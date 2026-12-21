@@ -6,7 +6,8 @@ using UnityEditor.Build.Reporting;
 public static class CreaseTools {
     static CreaseTools(){
         if(!Application.isBatchMode) EditorApplication.delayCall+=()=>{
-            if(EditorApplication.isPlayingOrWillChangePlaymode || System.IO.File.Exists("Assets/QuickPlay.unity"))return;
+            if(EditorApplication.isPlayingOrWillChangePlaymode)return;
+            if(System.IO.File.Exists("Assets/QuickPlay.unity")){ Pipeline();return; }
             Ground();
         };
     }
@@ -27,7 +28,15 @@ public static class CreaseTools {
             var active=UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
             if(!active || active.scriptableRenderer==null)throw new System.Exception("Ground requires a URP renderer");
             QualitySettings.renderPipeline=active;
-            active.supportsHDR=false;
+            var renderersProp=new SerializedObject(active).FindProperty("m_RendererDataList");
+            var forward=(UnityEngine.Rendering.Universal.UniversalRendererData)renderersProp.GetArrayElementAtIndex(0).objectReferenceValue;
+            if(!forward.postProcessData){
+                forward.postProcessData=AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.PostProcessData>(
+                    "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+                if(!forward.postProcessData)throw new System.Exception("Missing URP post-processing resources");
+                EditorUtility.SetDirty(forward);
+            }
+            BroadcastAssets.Configure(active);
             EditorUtility.SetDirty(active);
             foreach(string mode in new[]{"Lit","Unlit"}){
                 var shader=Shader.Find("Universal Render Pipeline/"+mode);
@@ -82,6 +91,9 @@ public static class CreaseTools {
     [MenuItem("Crease/Build Web")]
     public static void Web(){
         Pipeline();
+        var grade=Object.FindAnyObjectByType<UnityEngine.Rendering.Volume>();
+        if(!grade)grade=new GameObject("Afternoon grade").AddComponent<UnityEngine.Rendering.Volume>();
+        grade.isGlobal=true;grade.sharedProfile=Resources.Load<UnityEngine.Rendering.VolumeProfile>("Afternoon");
         PlayerSettings.productName="At the Crease";
         Check();
         var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene();

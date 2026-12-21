@@ -5,6 +5,8 @@ public enum OutKind { None, Bowled, Caught }
 
 public sealed class Innings {
     public int Runs, Balls, Wickets, Striker=1, Partner=2;
+    public readonly string[] Tracker=new string[6];
+    public float Rate=>Balls==0?0:Runs*6f/Balls;
     public bool Free;
     public string Score => $"{Runs}/{Wickets}  ({Balls/6}.{Balls%6})";
     public void Swap() => (Striker, Partner)=(Partner, Striker);
@@ -87,7 +89,11 @@ public sealed class Match {
         }
         s.Runs+=r.Runs;
         s.Free=fault==Fault.NoBall || (!legal && s.Free);
-        if(legal && ++s.Balls%6==0) s.Swap();
+        if(legal){
+            if(s.Balls%6==0)Array.Clear(s.Tracker,0,6);
+            s.Tracker[s.Balls%6]=r.Out!=OutKind.None?"W":r.Runs==0?"·":r.Runs.ToString();
+            if(++s.Balls%6==0)s.Swap();
+        }
         r.Won=Chase && s.Runs>=Target;
         r.Closed=r.Won || s.Wickets==10 || s.Balls==Limit;
         if(r.Closed) {

@@ -9,6 +9,9 @@ public partial class QuickPlay : MonoBehaviour {
     int user => settings.Team;
     int overs => settings.Overs;
     float targetLine,hold;
+    bool overview;
+    Result lastPlay;
+    public AudioClip glance;
     bool mixer,paused,background;
     AudioClip[] chants;
     void OnApplicationFocus(bool focus){if(!focus)Suspend();}
@@ -62,7 +65,7 @@ public partial class QuickPlay : MonoBehaviour {
     }
     void ResetGame(){
         foreach(var s in new[]{fx,fans,voice,music,cheers})s.Stop();
-        last.Clear(); runs=id=caller=winner=0; running=targetLine=hold=0; fault=Fault.None; note=""; field=kind=0; aim=line=0; length=5; loft=false; error=0;
+        last.Clear();lastPlay=null;overview=false; runs=id=caller=winner=0; running=targetLine=hold=0; fault=Fault.None; note=""; field=kind=0; aim=line=0; length=5; loft=false; error=0;
         m=new Match(user,overs); Setup(); field=0; Place(); phase=Phase.Menu; View();mixer=false;
     }
     void Place(){
@@ -86,7 +89,7 @@ public partial class QuickPlay : MonoBehaviour {
         Place(); View();
     }
     void Begin(){
-        View();
+        overview=false;phase=Phase.Runup;View();
         line=targetLine; runs=0; running=0;
         id=m.Next; note=""; phase=Phase.Runup; t=0; error=0;
         if(batting){
@@ -106,13 +109,13 @@ public partial class QuickPlay : MonoBehaviour {
         line=Clamp(line+error*R.Range(1.3f,2.4f),-1.6f,1.6f);
         fault=error>.33f?Fault.NoBall:Abs(line)>.86f?Fault.Wide:Fault.None;
         travel=kind==1?1.4f:1.04f;
-        height=.12f+landing*.116f;
+
         if(!batting)Cpu();
         if(fault!=Fault.None && m.Chase && m.Live.Runs+1>=m.Target){
             Resolve(OutKind.None);return;
         }
         releasePoint=ball.position;
-        phase=Phase.Ball;t=0;
+        PlanFlight();phase=Phase.Ball;t=0;
     }
     void Cpu(){
         loft=R.value<m.LoftChance(landing<1,field==1);
@@ -128,19 +131,19 @@ public partial class QuickPlay : MonoBehaviour {
     }
     Vector3 Dir(float degrees)=>Quaternion.Euler(0,degrees,0)*Vector3.forward;
     void Contact(){
-        float miss=Abs(swing+.09f-travel);
-        if(fault==Fault.Wide || miss>.225f || Abs(line)>.73f){
-            ball.position=new Vector3(line,height,-.55f);
+        float miss=Abs(BattingController.Offset(swing,travel));
+        if(fault==Fault.Wide || miss>BattingController.Miss || Abs(line)>.73f){
+            StopFlight();ball.position=new Vector3(line,height,-.55f);
             bool hit=Abs(line)<.27f && height<.95f;
             if(hit){BreakWicket();Cue(fx,timber);}
             else ReceiveMiss();
             Resolve(hit?OutKind.Bowled:OutKind.None); return;
         }
-        edge=miss>.15f || Abs(line)>.58f;
-        float quality=Clamp01(1-miss*3-Abs(aim-line*95)*.002f-(loft&&landing<1?.24f:0));
+        edge=miss>BattingController.Good || Abs(line)>.58f;
+        float quality=BattingController.Quality(miss,aim,line,loft,landing);
         origin=ball.position=new Vector3(line,height,0);
         PlayStroke(0);
-        Cue(fx,crack); if(quality>.81f)Cue(music,sting,.32f);
+        Cue(fx,edge?glance:crack); if(quality>.81f)Cue(music,sting,.32f);
         velocity=Dir(edge?(line>=0?127:-127):aim+(swing+.09f-travel)*135);
         speed=edge?13:11+quality*18;
         vertical=edge?6:loft?5+quality*10:-2;
@@ -151,7 +154,9 @@ public partial class QuickPlay : MonoBehaviour {
     void Field(float dt){
         float air=Min(t,groundTime), roll=Min(Max(0,t-air),speed/6);
         float dist=speed*air+speed*roll-3*roll*roll;
-        ball.position=origin+velocity*dist+Vector3.up*(vertical*air-4.905f*air*air);
+        var nextPoint=origin+velocity*dist+Vector3.up*(vertical*air-4.905f*air*air);
+        // The substep uses the exact displacement, including a partial rolling step on landing.
+        StepBody((nextPoint+ball.position*(-1))*(1f/dt),dt);
         
         if(Vector3.Distance(new Vector3(ball.position.x,0,ball.position.z),Vector3.forward*10)>=54){
             Vector3 firstBounce=origin+velocity*speed*groundTime;
@@ -166,7 +171,7 @@ public partial class QuickPlay : MonoBehaviour {
             p.position=Vector3.MoveTowards(p.position,at,dt*7);
             if(Vector3.Distance(p.position,at)<.62f && ball.position.y<2){
                 collector=k;
-                Gather(k);
+                StopFlight();Gather(k);
                 if(!bounced && fault==Fault.None && !m.Live.Free){Resolve(OutKind.Caught);return;}
                 from=ball.position; phase=Phase.Return; t=0;
                 return;
@@ -188,6 +193,7 @@ public partial class QuickPlay : MonoBehaviour {
         int hitting=m.Bat;
         var r=m.Finish(id,fault,how,runs,boundary,bounced);
         if(r==null)return;
+        StopFlight();lastPlay=r;
         note=(edge?"Edge   ":"")+r+(r.Closed&&!m.Done?"    Innings break":"");
         if(r.Boundary==4)Cue(cheers,four,.7f);
         if(r.Boundary==6){
@@ -214,19 +220,9 @@ public partial class QuickPlay : MonoBehaviour {
         cheers.volume=audience; fans.volume=audience*(phase==Phase.Hit?.65f:.28f);
         if(mixer)return;
         t+=dt;
-        if(phase==Phase.Ready){
-            float move=(Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.LeftArrow)?1:0);
-            if(batting){
-                aim=Clamp(aim+move*100*dt,-100,100);
-                if(Input.GetKeyDown(KeyCode.L))loft=!loft;
-            } else {
-                targetLine=Clamp(targetLine+move*dt,-.65f,.65f);
-                length=Clamp(length+dt*5*((Input.GetKey(KeyCode.UpArrow)?1:0)-(Input.GetKey(KeyCode.DownArrow)?1:0)),2,9);
-                if(Input.GetKeyDown(KeyCode.D))kind=(kind+1)%3;
-                if(Input.GetKeyDown(KeyCode.F)){field=1-field;Place();}
-            }
-        }
-        if(Input.GetKeyDown(KeyCode.Space)){ActionKey();return;}
+        var before=phase;
+        HandleControls(dt);
+        if(phase!=before)return;
         if(phase==Phase.Flip){
             coin.position=new Vector3(0,2+Sin(PI*Min(1,t)),0);
             coin.rotation=Quaternion.Euler(90+1080*t,0,0);
@@ -238,12 +234,9 @@ public partial class QuickPlay : MonoBehaviour {
             if(t>=1.4f)Release();
         }else if(phase==Phase.Ball){
             FollowThrough(t);
-            float u=Min(1,t/travel), b=1-landing/19;
-            float y=u<b?Lerp(releasePoint.y,.12f,Pow(u/b,2)):Lerp(.12f,height,(u-b)/(1-b));
-            ball.position=new Vector3(Lerp(releasePoint.x,line,u/b),y,Lerp(releasePoint.z,0,u));
-            if(u>=b&&!bounced){bounced=true;Cue(fx,bounce);}
+            Fly(dt);
             if(swing>=0&&t>=swing)PlayStroke(t-swing-.09f);
-            if(u>=1){bounced=false;Contact();}
+            if(t>=travel){bounced=false;Contact();}
         }else if(phase==Phase.Hit || phase==Phase.Return){
             running+=dt;
             if(phase==Phase.Hit){
@@ -251,13 +244,20 @@ public partial class QuickPlay : MonoBehaviour {
                 // Sample the flight in short intervals so a slow frame cannot skip a catch.
                 float end=t; t-=dt;
                 while(t<end && phase==Phase.Hit){
-                    float next=Min(end,t+.008f);
+                    float next=end-t<.0081f?end:t+.008f;
                     float step=next-t; t=next; Field(step);
                 }
             }
             else {
-                float u=Min(1,t*26/Max(1,from.magnitude));
-                ball.position=Vector3.Lerp(from,Vector3.up*.6f,u)+Vector3.up*Sin(u*PI)*3;
+                if(t<.26f){
+                    ball.position=Windup(collector,t/.26f,from);
+                    if(phase==Phase.Return)Run();
+                    ChaseCamera();
+                    return;
+                }
+                float u=Min(1,(t-.26f)*26/Max(1,from.magnitude));
+                var launch=Windup(collector,1,from);
+                ball.position=Vector3.Lerp(launch,Vector3.up*.6f,u)+Vector3.up*Sin(u*PI)*Min(3,from.magnitude*.16f);
                 if(u>=1){runs=Min(3,FloorToInt(running/2.35f)); Resolve(OutKind.None);}
             }
             if(phase!=Phase.Pause)Run();
@@ -315,6 +315,9 @@ public partial class QuickPlay : MonoBehaviour {
         float scale=Min(Screen.width/930f,Screen.height/540f);
         GUI.matrix=Matrix4x4.Scale(Vector3.one*scale);
         float W=Screen.width/scale;
+        if((int)phase>=(int)Phase.Ready && phase!=Phase.End && !paused && !background && !mixer){
+            DrawBroadcast(W,Screen.height/scale);return;
+        }
         Fill(new Rect(12,10,W-24,84),navy);
         Label(30,14,"AT THE CREASE     /     QUICK PLAY     /     "+overs+" OVERS",true);
         if((int)phase>=(int)Phase.Ready)
@@ -373,37 +376,6 @@ public partial class QuickPlay : MonoBehaviour {
             GUI.Label(new Rect(32,274,280,72),m.Verdict(names),new GUIStyle(copy){wordWrap=true,fontStyle=FontStyle.Bold});
             if(Button(32,364,280,"Rematch   /   "+overs+" overs",true))NewToss();
             else if(Button(32,426,280,"Back to Quick Play"))ResetGame();
-        }else{
-            bool ready=phase==Phase.Ready;
-            bool timing=(phase==Phase.Runup&&!batting)||(phase==Phase.Ball&&batting);
-            Fill(new Rect(12,106,320,ready?418:timing?212:154),navy);
-            if(timing)Fill(new Rect(12,398,320,76),navy);
-            Fill(new Rect(12,106,6,44),kit[user]);
-            Label(32,118,batting?"You bat":"You bowl",true);
-            Label(32,160,note);
-            if(phase==Phase.Ready){
-                if(batting){
-                    aim=Range(202,"Aim   "+Round(aim)+" degrees   [Left / Right]",aim,-100,100);
-                    if(Button(32,285,280,loft?"Lofted   [L]":"Grounded   [L]"))loft=!loft;
-                    Label(32,352,field==0?"Attacking field":"Deep field");
-                }else{
-                    targetLine=Range(194,"Line   "+targetLine.ToString("F2")+"   [Left / Right]",targetLine,-.65f,.65f);
-                    if(kind!=2)length=Range(260,"Length   "+length.ToString("F1")+" m   [Up / Down]",length,2,9);
-                    else Label(32,276,"Yorker   0.65 m");
-                    if(Button(32,332,280,(kind==0?"Pace":kind==1?"Slower":"Yorker")+"   [D]"))kind=(kind+1)%3;
-                    if(Button(32,390,280,field==0?"Attacking field   [F]":"Deep field   [F]")){field=1-field;Place();}
-                }
-                if(Button(32,452,280,"Start   [Space]",true))ActionKey();
-            }else if((phase==Phase.Runup&&!batting)||(phase==Phase.Ball&&batting)){
-                bool locked=batting?swing>=0:released;
-                float u=batting?(locked?swing:t)/(travel-.09f):(locked?error+1:t);
-                Label(32,234,"Time it in green");
-                Fill(new Rect(32,288,280,18),Color.gray);
-                Fill(new Rect(216,288,32,18),lime);
-                Fill(new Rect(29+200*Clamp(u,0,1.4f),281,6,32),Color.white);
-                if(Button(32,412,280,locked?"Locked":batting?"Swing   [Space]":"Release   [Space]",!locked))ActionKey();
-            }else if(phase==Phase.Hit||phase==Phase.Return)Label(32,228,"Completed runs   "+runs);
-            else if(phase!=Phase.Pause)Label(32,230,batting?"Watch the release":"CPU batting");
         }
     }
     void NewToss(){

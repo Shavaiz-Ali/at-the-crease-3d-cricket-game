@@ -27,6 +27,14 @@ node ServeUnity.cjs
 
 The export folder is Builds/UnityWeb. Windows controller simulations covered both roles at each length including 120 deliveries in a 10-over run, rematch, blur and audio priority. These used engine doubles. Verify both batting orders, three full matches, actual audio and real Android Chrome and iOS Safari separately in the genuine player.
 
+## Broadcast presentation
+
+1. CreaseTools calls BroadcastAssets on import and Web export. The generated URP profile uses a 1024 shadow atlas, two cascades, a 52 m shadow range and 2x MSAA. HDR, ACES and bloom require half-float render targets. The grass and clay maps are generated once in the Editor. The LED band uses one scrolling unlit texture. The geometry and designs are original.
+2. BroadcastView frames deliveries from the bowler end. Tab opens the whole field. Long hits widen the lens. Wickets and boundaries trigger a cut. PlayerSkin builds an original skinned mesh with a generic cricket skeleton and a kit palette. CricketMotion blends upper-body motion clips while the procedural hand and bat targets stay synchronized to delivery time. These are stylized players with no third-party character assets or motion capture.
+3. Assets/BattingController.cs maps direction and timing. Assets/Presentation/BroadcastHUD.cs draws the world-space ring, score, six legal balls, radar and touch controls. See PLAY.md for current keys. Match.cs owns the over tracker. PitchFlight.cs splits the physics step at first bounce. BallFeedback.cs drives a Rigidbody with script simulation and explicit ground and interception tests. This scene owns the physics clock while active. Review this assumption before adding unrelated physics actors.
+4. The Chrome test drives the actual UI and checks for grass and magenta in the canvas. Inspect the images and browser.txt in Unity-diagnostics. ATC_PERF reports active-play FPS, 95th-percentile frame duration (rounded to milliseconds, capped at 200) and final render scale. The player targets 60 Hz and adjusts 3D render scale from 80% to 100%. Repeat on hardware-accelerated Chrome at the intended display size. A software-rendered CI run cannot establish desktop GPU performance.
+5. Run Check.ps1 and CheckController.ps1 before export. The controller harness substitutes transforms and a velocity integrator for Unity. Its trajectory checks cover line, height, spin and bounce at four update rates. It cannot verify rendered animation, lighting, mixer output or PhysX.
+
 ## Historical Phase 1 notes
 
 The following records the original prototype and its former build process. Use the commands above for the current Unity build.
@@ -43,7 +51,3 @@ PowerShell 7 ./Check.ps1 compiled and passed the C# rules checks including strik
 
 ## Credits and remaining work
 Original primitive models, Canvas drawing, tones and noise. 13 placeholder voice clips generated locally with Windows System.Speech via GenerateCalls.ps1. Check voice redistribution rights before release. Replace placeholder tones with crowd recordings and chants. Review bat and catch alignment, runner resets, touch layout, audio priority and camera transitions on real devices. Separate AI, input and rendering from QuickPlay. Before enabling longer matches, test overs overrides 5 and 10, tune CPU risk, implement bowler rotation and profile multiple innings. Keep two overs in the menu.
-
-## Riverbank Oval
-
-Original procedural stadium and jointed rigid-body cricket models in Assets/Presentation use Unity primitives and URP Lit and Unlit materials. Crease > Create ground generates the referenced materials under Resources, including for an existing scene. CI checks the active pipeline and both shader references. Match rules, audio and format selection remain shared. The browser run uses real mouse and keyboard events. Review the screenshots for pose and framing independently of the color thresholds. Mobile, audio listening and longer browser matches require separate checks.

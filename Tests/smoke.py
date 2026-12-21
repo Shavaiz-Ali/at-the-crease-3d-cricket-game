@@ -31,12 +31,15 @@ with sync_playwright() as p:
     page.on("response", response)
     page.on("pageerror", lambda err: errors.append(str(err)))
     events = []
+    perf = []
     def log(msg):
         line = msg.text.strip()
         if "ATC_" in line:
             line = line[line.index("ATC_"):]
             print(line)
             events.append(line)
+            if line.startswith("ATC_PERF "):
+                perf.append(line)
         elif re.search(r"Exception:|Shader error in|ERROR: Shader|not supported on this GPU", line):
             print(line[:300])
             if "Exception:" in line or "Shader error in" in line:
@@ -61,9 +64,10 @@ with sync_playwright() as p:
         scale=min(box["width"]/930,box["height"]/540)
         page.mouse.click(box["x"]+x*scale,box["y"]+y*scale,delay=100)
 
-    def capture(name):
+    def capture(name, png=None):
         page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))")
-        png=canvas.screenshot(path=str(out/(name+".png")))
+        png=png or canvas.screenshot(path=str(out/(name+".png")))
+        (out/(name+".png")).write_bytes(png)
         im=Image.open(BytesIO(png)).convert("RGB").resize((160,100))
         pixels=list(im.crop((60,18,160,95)).getdata())
         pink=sum(r>190 and b>180 and g<75 for r,g,b in pixels)/len(pixels)
@@ -88,6 +92,12 @@ with sync_playwright() as p:
         if wait("ATC_(CHOOSE|CPU)")=="ATC_CHOOSE":
             tap(160,257)
         roles=set()
+        captured=False
+        rect=canvas.bounding_box()
+        # UI heights are fitted to the canvas, including the extra vertical space at 16:10.
+        scale=min(rect["width"]/930,rect["height"]/540)
+        play_x=rect["width"]/scale-164
+        play_y=rect["height"]/scale-45
         count=0
         while count<65:
             state=wait("ATC_PHASE (Ready|End) ")
@@ -98,24 +108,33 @@ with sync_playwright() as p:
                 capture("batting" if role=="bat" else "bowling")
                 roles.add(role)
             count+=1
+            if count==1:
+                tap(335,34)
+                capture("field")
+                tap(335,34)
             if role=="bat" and count%3==1:
-                tap(160,305)
-            tap(162,476)
+                page.keyboard.press("a",delay=165)
+            tap(play_x,play_y)
             wait("ATC_PHASE Runup ")
             if role=="bowl":
                 wait("ATC_TIMING ")
                 page.keyboard.press("Space",delay=80)
             if wait("ATC_PHASE (Ball|Pause) ").startswith("ATC_PHASE Pause"):
                 continue
-            if count==1:
-                page.wait_for_timeout(325)
-                capture("delivery")
+            if not captured:
+                # Avoid the locator's stability wait on a fast moving ball.
+                frame=page.screenshot(clip=rect)
+                if not any(s.startswith(("ATC_PHASE Pause","ATC_PHASE Hit")) for s in events):
+                    capture("delivery", frame)
+                    captured=True
             if role=="bat":
                 wait("ATC_TIMING ")
-                page.keyboard.press("Space",delay=80)
+                page.keyboard.press("Shift+Space" if count%3 else "Space",delay=80)
             wait("ATC_PHASE Pause ")
         else:
             raise AssertionError("No scorecard")
+        assert perf, "Missing active-play frame telemetry"
+        assert captured,"No mid-flight frame captured"
         assert roles=={"bat","bowl"},roles
         print("PASS",count,"deliveries",wait("ATC_RESULT "))
         canvas.screenshot(path=str(out/"scorecard.png"))

@@ -78,7 +78,7 @@ namespace UnityEngine {
  }
  public class Camera{public static Camera main=new();public float fieldOfView;public Transform transform=new();}
  public static class Time{public static float deltaTime=1f/60;}
- public enum KeyCode{LeftArrow,RightArrow,UpArrow,DownArrow,L,F,D,Space}
+ public enum KeyCode{LeftArrow,RightArrow,A,Tab,LeftShift,RightShift,UpArrow,DownArrow,L,F,D,Space}
  public static class Input{
     public static bool simulateMouseWithTouches;
     public static bool GetKey(KeyCode k)=>false;

@@ -38,15 +38,10 @@ public partial class QuickPlay {
         if(!lit||!flat||!GraphicsSettings.currentRenderPipeline || !lit.shader.isSupported || !flat.shader.isSupported)
             throw new System.Exception("Missing URP or stadium shaders. Run Crease/Create ground.");
         Debug.Log($"ATC_URP {GraphicsSettings.currentRenderPipeline.name} {lit.shader.name} {flat.shader.name}");
-        cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=Hex(0x90d6ff);
-        cam.nearClipPlane=.08f;cam.farClipPlane=230;
-        RenderSettings.ambientMode=AmbientMode.Flat;
-        RenderSettings.ambientLight=Hex(0xb7c5d6);
-        var sun=Object.FindAnyObjectByType<Light>();
-        if(sun){sun.transform.rotation=Quaternion.Euler(48,-35,0);sun.intensity=1.08f;sun.shadows=LightShadows.Soft;}
+        LightOval();
         Stadium();
         for(int end=0;end<2;end++){
-            float z=end==0?-.55f:20;
+            float z=end==0?-.55f:FarEnd;
             var wicketRoot=Node("Wicket");
             for(int i=0;i<3;i++){
                 var pivot=Node("Stump",wicketRoot);pivot.position=V((i-1)*.14f,.026f,z);
@@ -72,6 +67,8 @@ public partial class QuickPlay {
         bowler=Cricketer("Bowler");keeper=Cricketer("Keeper",false,true);
         for(int i=0;i<men.Length;i++)men[i]=Cricketer("Fielder "+i);
         bat=rigs[striker].blade;
+        PrepareBall();
+        BuildRing();
     }
 
     // Combine fixed geometry by finish. No per-seat GameObjects or colliders.
@@ -86,16 +83,16 @@ public partial class QuickPlay {
             if(!groups.TryGetValue(mat,out var list))groups[mat]=list=new List<CombineInstance>();
             list.Add(new CombineInstance{mesh=cube,transform=Matrix4x4.TRS(center,Quaternion.Euler(tilt,yaw,0),size)});
         }
-        for(int i=-12;i<=12;i++)
-            Tile(V(0,-.101f,10+5*i),V(132,.2f,5.005f),i%2==0?0x338447:0x40974e);
-        Tile(V(0,.002f,9.72f),V(4.7f,.008f,24.5f),0x87a356);
-        Tile(V(0,.012f,9.72f),V(3.08f,.014f,23.7f),0xdab474);
-        var rng=new System.Random(812);
-        for(int i=0;i<750;i++){
-            float z=(float)rng.NextDouble()*23-1.8f;
-            Tile(V((float)rng.NextDouble()*2.98f-1.49f,.020f,z),V(.012f,.001f,i%5*.025f+.023f),i%2==0?0xc49e62:0xe1c28c);
+        Surface(bowl,"Outfield",V(0,-.008f,10),132,132,new Vector2(14,14));
+        Tile(V(0,.003f,9.51f),V(4.5f,.008f,24.5f),0x77934d);
+        Surface(bowl,"Clay",V(0,.012f,9.51f),3.08f,23.7f,Vector2.one);
+        Advertising(bowl);
+        foreach(float facing in new[]{-1f,1f}){
+            Tile(V(0,4,10+facing*57),V(14,8,.4f),0x142539);
+            for(int slat=0;slat<17;slat++)
+                Tile(V(0,1.5f+slat*.39f,10+facing*56.73f),V(13.9f,.055f,.1f),0x293746);
         }
-        foreach(float end in new[]{-.55f,20f}){
+        foreach(float end in new[]{-.55f,FarEnd}){
             float d=end<0?1:-1;
             Tile(V(0,.024f,end),V(2.7f,.006f,.05f),0xffffff);
             Tile(V(0,.024f,end+d*1.22f),V(3.65f,.006f,.065f),0xffffff);
@@ -119,6 +116,8 @@ public partial class QuickPlay {
                     Tile(seat+Vector3.up*.38f,V(.26f,.27f,.26f),i%2==0?0xb17653:0x644433,a);
                 }
             }
+            Tile(At(63.4f,4.75f),V(3.36f,.37f,.44f),0x142a45,a);
+            Tile(At(63.2f,4.98f),V(3.36f,.063f,.1f),0xf2d797,a);
             Tile(At(68,8),V(3.62f,2,.42f),0x132947,a);
             if(i%20<17){
                 Tile(At(65,11.2f),V(3.65f,.29f,9),0xe2edf3,a,9);
@@ -137,7 +136,10 @@ public partial class QuickPlay {
             var mesh=new Mesh {indexFormat=IndexFormat.UInt32};
             mesh.CombineMeshes(pair.Value.ToArray());
             part.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
-            part.gameObject.AddComponent<MeshRenderer>().sharedMaterial=pair.Key;
+            var display=part.gameObject.AddComponent<MeshRenderer>();
+            display.sharedMaterial=pair.Key;
+            display.shadowCastingMode=ShadowCastingMode.Off;
+            mesh.UploadMeshData(true);
         }
     }
 }
