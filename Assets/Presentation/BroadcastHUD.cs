@@ -150,7 +150,7 @@ public partial class QuickPlay {
         }
         if(phase==Phase.Hit||phase==Phase.Return){
             Panel(new Rect(x,y+30,288,48),Glass);
-            Type(new Rect(x,y+30,288,48),stroke+"    /    "+runs+" completed,15,Color.white,true);return;
+            Type(new Rect(x,y+30,288,48),stroke+"    /    "+runs+" completed",15,Color.white,true);return;
         }
         if(phase==Phase.Pause)return;
         bool ready=phase==Phase.Ready;
