@@ -90,7 +90,7 @@ public partial class QuickPlay {
         float cursor=BattingController.Meter(elapsed,ideal);
         Panel(new Rect(x,y,288,59),Glass);
         Type(new Rect(x+10,y+2,268,25),locked?(Abs(elapsed-ideal)<=BattingController.Perfect?"PERFECT":Abs(elapsed-ideal)<=BattingController.Good?"GOOD":elapsed<ideal?"EARLY":"LATE"):
-            batting?"SPACE   Ground     SHIFT + SPACE   Loft":"SPACE    Release in green",13,Color.white,true);
+            batting?"Space Ground   Shift+Space Loft":"SPACE    Release in green",13,Color.white,true);
         void Band(float width,Color c){
             Fill(new Rect(x+12+(0.75f-width)*264,y+33,width*528,10),c);
         }
