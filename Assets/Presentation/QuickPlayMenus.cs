@@ -31,7 +31,7 @@ public partial class QuickPlay {
                 bool picked=user==i;
                 var r=new Rect(a,y-88,214,94);
                 Panel(r,picked?Mint:Line,9);
-                Panel(new Rect(a+1,y-87,212,92),picked?Hex(0x00363d):Surface,8);
+                Panel(new Rect(a+1,y-87,212,92),picked?Hex(0x00363d):PanelSurface,8);
                 Panel(new Rect(a+13,y-67,52,52),kit[i],26);
                 Type(new Rect(a+13,y-67,52,52),Code(i),20,Color.white,true);
                 Type(new Rect(a+68,y-74,140,36),names[i].ToUpperInvariant(),18,Color.white,true);

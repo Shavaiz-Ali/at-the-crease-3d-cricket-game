@@ -3,7 +3,7 @@ using static UnityEngine.Mathf;
 
 public partial class QuickPlay {
     static readonly Color Glass=new Color(.0392f,.0588f,.1137f,.91f),
-        Ice=Hex(0xb1c0d8),Mint=Hex(0x00e5ff),Surface=Hex(0x192236),
+        Ice=Hex(0xb1c0d8),Mint=Hex(0x00e5ff),PanelSurface=Hex(0x192236),
         Gold=Hex(0xf3bf26),Red=Hex(0xff6268),Line=new Color(.66f,.8f,1,.23f);
     Font displayFace,bodyFace;
     static string Code(int team)=>team==0?"HUN":"DEL";
@@ -17,7 +17,7 @@ public partial class QuickPlay {
     }
     bool Pill(Rect r,string label,bool selected){
         Panel(r,selected?Mint:Line,7);
-        Panel(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),selected?Hex(0x00363d):Surface,6);
+        Panel(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),selected?Hex(0x00363d):PanelSurface,6);
         Type(r,label,14,selected?Mint:Ice,true);
         return GUI.Button(r,GUIContent.none,GUIStyle.none);
     }
@@ -85,7 +85,7 @@ public partial class QuickPlay {
         }
         void Row(int n,string player,string status,string runs,string balls,string sr,Color c){
             float top=y+77+n*26;
-            if(n%2==0)Panel(new Rect(x+19,top,438,26),Surface,3);
+            if(n%2==0)Panel(new Rect(x+19,top,438,26),PanelSurface,3);
             Type(new Rect(x+20,top,121,26),player,13,c);
             Type(new Rect(x+141,top,116,26),status,13,c);
             Type(new Rect(x+257,top,56,26),runs,13,c);
@@ -93,7 +93,7 @@ public partial class QuickPlay {
             Type(new Rect(x+363,top,90,26),sr,13,c);
         }
         float a=x+480;
-        Panel(new Rect(a,y+77,324,113),Surface);
+        Panel(new Rect(a,y+77,324,113),PanelSurface);
         Type(new Rect(a,y+86,324,23),"TOP SCORER",12,Mint,true);
         Type(new Rect(a,y+109,324,39),Figure(s,team,s.Leader),25,Color.white,true);
         Type(new Rect(a,y+149,324,28),$"4s   {s.Fours}       6s   {s.Sixes}       Extras   {s.Extras}",14,Ice);
@@ -126,7 +126,7 @@ public partial class QuickPlay {
             int team=i==0?m.Opening:1-m.Opening;
             var side=i==0?m.First:m.Second;
             float a=x+24+i*368;
-            Panel(new Rect(a,y+147,352,166),Surface);
+            Panel(new Rect(a,y+147,352,166),PanelSurface);
             Fill(new Rect(a+15,y+161,4,32),kit[team]);
             Type(new Rect(a,y+157,352,35),names[team].ToUpperInvariant(),20,Ice,true);
             Type(new Rect(a,y+192,352,50),side.Score,35,Color.white,true);
@@ -153,7 +153,7 @@ public partial class QuickPlay {
             string s=live.Tracker[i];
             var r=new Rect(133+32*i,y+73,25,25);
             bool big=s=="4"||s=="6";
-            Panel(r,s=="W"?Red:s=="6"?lime:s=="4"?Mint:Surface,13);
+            Panel(r,s=="W"?Red:s=="6"?lime:s=="4"?Mint:PanelSurface,13);
             Type(r,s??"",14,big||s=="W"?navy:Color.white,true);
         }
         Type(new Rect(321,y+73,96,26),live.Free?"FREE HIT":m.Left+" left",14,live.Free?Gold:Ice,true);
