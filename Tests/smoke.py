@@ -89,9 +89,13 @@ with sync_playwright() as p:
         cx,cy=box["width"]/scale/2,box["height"]/scale/2
         def overlay(name):
             image=Image.open(BytesIO(canvas.screenshot(path=str(out/(name+".png"))))).convert("RGB")
-            pixels=list(image.resize((240,140)).getdata())
-            assert sum(r<95 and g>150 and b>165 for r,g,b in pixels)>10, name+" missing cyan UI"
-            assert sum(r>190 and b>180 and g<75 for r,g,b in pixels)<840, name+" magenta"
+            # Resampling blended thin cyan rules and text into the dark result card.
+            count=image.width*image.height
+            cyan=sum(r<95 and g>150 and b>165 for r,g,b in image.getdata())
+            pink=sum(r>190 and b>180 and g<75 for r,g,b in image.getdata())
+            print(name,"cyan",cyan,"magenta",pink,"pixels",count)
+            assert cyan*33600>10*count, name+" missing cyan UI"
+            assert pink*40<count, name+" magenta"
         overlay("menu")
         tap(cx-310,cy+85)
         tap(cx-272,cy-40)

@@ -67,6 +67,13 @@ jobs:
           cp ServeUnity.cjs PLAY.md Inter-OFL.txt Rajdhani-OFL.txt Diagnostics/revision.txt Builds/UnityWeb/
           du -sb Builds/UnityWeb | tee -a Diagnostics/output.txt
 
+      - name: Upload Unity player
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: AtTheCrease-Unity-Web
+          path: Builds/UnityWeb/
+          if-no-files-found: error
+
       - name: Play two overs and verify the rendered field in Chrome
         shell: bash
         run: |
@@ -78,13 +85,6 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8180/ -o /dev/null
           "$RUNNER_TEMP/browser/bin/python" -u Tests/smoke.py 2>&1 | tee Diagnostics/browser.txt
-
-      - name: Upload Unity player
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: AtTheCrease-Unity-Web
-          path: Builds/UnityWeb/
-          if-no-files-found: error
 
       - name: Upload diagnostics
         if: always()
