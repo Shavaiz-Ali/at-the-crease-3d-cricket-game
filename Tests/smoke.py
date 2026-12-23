@@ -12,6 +12,17 @@ errors, seen = [], set()
 expected = {".loader.js": "application/javascript", ".data.gz": "application/octet-stream",
             ".wasm.gz": "application/wasm", ".framework.js.gz": "application/javascript"}
 
+def check_overlay(image, name):
+    # Downsampling blends the thin cyan rule and scorer labels into the navy
+    # result card. Measure native pixels with the same area ratios as before.
+    area = image.width * image.height
+    colors = image.getcolors(maxcolors=area)
+    cyan = sum(n for n, (r, g, b) in colors if r < 95 and g > 150 and b > 165)
+    magenta = sum(n for n, (r, g, b) in colors if r > 190 and b > 180 and g < 75)
+    print(name, "cyan", cyan, "magenta", magenta, "area", area)
+    assert cyan / area > 10 / (240 * 140), name + " missing cyan UI"
+    assert magenta / area < 0.025, name + " magenta"
+
 def response(r):
     if r.status >= 400 and not r.url.endswith("/favicon.ico"):
         errors.append(f"{r.status} {r.url}")
@@ -89,9 +100,7 @@ with sync_playwright() as p:
         cx,cy=box["width"]/scale/2,box["height"]/scale/2
         def overlay(name):
             image=Image.open(BytesIO(canvas.screenshot(path=str(out/(name+".png"))))).convert("RGB")
-            pixels=list(image.resize((240,140)).getdata())
-            assert sum(r<95 and g>150 and b>165 for r,g,b in pixels)>10, name+" missing cyan UI"
-            assert sum(r>190 and b>180 and g<75 for r,g,b in pixels)<840, name+" magenta"
+            check_overlay(image, name)
         overlay("menu")
         tap(cx-310,cy+85)
         tap(cx-272,cy-40)
